@@ -2,7 +2,7 @@ name: Publish Modrinth
 
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths:
       - gradle.properties
       - .github/staging/modrinth-changelog-*.md
@@ -537,7 +537,7 @@ jobs:
           payload="$(jq -n \
             --arg m "release: record Modrinth ${MOD_VERSION}" \
             --arg c "$enc" \
-            --arg b master \
+            --arg b main \
             --arg s "$old" \
             'if $s=="" then {message:$m,content:$c,branch:$b} else {message:$m,content:$c,branch:$b,sha:$s} end')"
           if ! curl --fail --silent --show-error -X PUT \
