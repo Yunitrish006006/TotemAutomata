@@ -4,6 +4,7 @@ import dev.totem.automata.menu.CopperGolemMenu;
 import dev.totem.automata.menu.CopperGolemMenuOpenData;
 import dev.totem.automata.menu.CopperGolemMenuRegistration;
 import dev.totem.automata.network.CopperWrenchBindingsPayload;
+import dev.totem.automata.network.CopperGolemAreaJobStatusPayload;
 import dev.totem.core.api.v1.client.observer.ObserverRemoteCursor;
 import dev.totem.core.api.v1.client.observer.ObserverScreenContext;
 import dev.totem.core.api.v1.client.observer.ObserverScreenHandle;
@@ -42,6 +43,11 @@ public final class AutomataObserverProviderClientGameTest implements FabricClien
             });
             ObserverScreenSnapshot initial = capture(context, provider, source(context, 7), 1);
             ObserverScreenSnapshot update = capture(context, provider, source(context, 8), 2);
+            require(initial.protocolVersion() == 2, "Gathering strategy semantic snapshot requires Observer protocol 2");
+            require("8".equals(initial.metadata().get("gathering_carried_count"))
+                            && "16".equals(initial.metadata().get("gathering_capacity"))
+                            && "true".equals(initial.metadata().get("hammer_area_selection_valid")),
+                    "Observer protocol 2 semantic metadata omitted bounded area feedback");
             AtomicInteger stops = new AtomicInteger();
             ObserverScreenHandle handle = context.computeOnClient(client -> provider.create(
                     new ObserverScreenContext(GOLEM, "Target", stops::incrementAndGet), initial));
@@ -54,6 +60,15 @@ public final class AutomataObserverProviderClientGameTest implements FabricClien
                         "Automata production Screen did not enter Observer mode");
                 require(screen.observerCaptureSource().orElseThrow().revision() == 7,
                         "Initial Observer snapshot was not applied");
+                require("hammer-area".equals(screen.observerCaptureSource().orElseThrow().gatheringStrategy())
+                                && screen.observerCaptureSource().orElseThrow().hammerAreaAvailable(),
+                        "Gathering strategy was not preserved by Observer capture/redaction");
+                require(screen.observerCaptureSource().orElseThrow().hammerAreaSelectionValid()
+                                && screen.observerCaptureSource().orElseThrow().gatheringCarriedCount() == 8
+                                && screen.observerCaptureSource().orElseThrow().gatheringCapacity() == 16,
+                        "Selection validity or carried-capacity status was not preserved by Observer capture/redaction");
+                require(screen.observerAreaJobStatus().orElseThrow().completedTargetCount() == 7,
+                        "Area-job progress was not included in the Observer owner snapshot");
                 handle.applySnapshot(foreign(update, "automata_copper_golem", "wrong", 1, 90));
                 handle.applySnapshot(foreign(update, "automata_copper_golem", "", 2, 91));
                 handle.applySnapshot(foreign(update, "foreign", "", 1, 92));
@@ -61,6 +76,8 @@ public final class AutomataObserverProviderClientGameTest implements FabricClien
                 handle.applySnapshot(initial);
                 require(screen.observerCaptureSource().orElseThrow().revision() == 8,
                         "Exact monotonic Automata snapshot policy failed");
+                require(screen.observerAreaJobStatus().orElseThrow().completedTargetCount() == 8,
+                        "Later Observer snapshot did not update area-job progress");
                 ItemStack carried = new ItemStack(Items.DIAMOND, 2);
                 handle.applyCursor(new ObserverRemoteCursor(2, 88, 83, 176, 166, carried));
                 handle.applyCursor(new ObserverRemoteCursor(1, 0, 0, 176, 166, ItemStack.EMPTY));
@@ -99,6 +116,9 @@ public final class AutomataObserverProviderClientGameTest implements FabricClien
             CopperGolemMenuScreen screen = new CopperGolemMenuScreen(menu, client.player.getInventory(),
                     Component.translatable("container.totem.copper_wrench.bindings"));
             screen.acceptSnapshotForVisualTest(snapshot(revision));
+            screen.acceptAreaJobStatusForVisualTest(new CopperGolemAreaJobStatusPayload(GOLEM, revision, true,
+                    "executing", 36, 100, 12, 12, 9, 9, revision,
+                    "minecraft:overworld", 4, 64, 7));
             return screen;
         });
     }
@@ -119,10 +139,11 @@ public final class AutomataObserverProviderClientGameTest implements FabricClien
         CopperWrenchBindingsPayload.BindingEntry home = new CopperWrenchBindingsPayload.BindingEntry(
                 "minecraft:overworld", 10, 64, 10, "minecraft:copper_chest", "minecraft:copper_chest",
                 true, true, false, "", 0, 0, List.of(), List.of(), List.of(), List.of());
-        return new CopperWrenchBindingsPayload(GOLEM, revision, true, "sorting", "searching",
+        return new CopperWrenchBindingsPayload(GOLEM, revision, true, "gathering", "working",
                 "minecraft:coal", 4, 800, false, "minecraft:air", 0, 0, 0,
                 "minecraft:air", 0, "", "", "", 0, home, null, List.of(), false, "",
-                0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
+                0, 0, List.of(), List.of(), List.of(), List.of(), List.of(), "hammer-area", true,
+                8, 16, true);
     }
 
     private static void require(boolean condition, String message) {

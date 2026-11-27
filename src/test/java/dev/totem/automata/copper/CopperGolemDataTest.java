@@ -33,11 +33,20 @@ class CopperGolemDataTest {
         assertTrue(CopperGolemData.migrate(tag));
         assertEquals(CopperGolemData.DATA_VERSION, tag.getIntOr(CopperGolemData.TAG_DATA_VERSION, -1));
         assertEquals(CopperGolemMode.SORTING.id(), tag.getStringOr(CopperGolemData.TAG_MODE, ""));
+        assertEquals(GatheringStrategy.SINGLE_TARGET, CopperGolemData.gatheringStrategy(tag));
         assertEquals(0, tag.getIntOr(CopperGolemData.TAG_REVISION, -1));
         assertFalse(tag.contains(CopperGolemData.TAG_BOUND_CONTAINER_DIM));
         assertEquals(List.of(new CopperGolemBinding(Level.OVERWORLD, new BlockPos(12, 64, -8))),
                 CopperGolemData.readBindings(tag));
         assertFalse(CopperGolemData.migrate(tag));
+    }
+
+    @Test
+    void migrationPreservesAnExplicitHammerAreaStrategy() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString(CopperGolemData.TAG_GATHERING_STRATEGY, GatheringStrategy.HAMMER_AREA.id());
+        CopperGolemData.migrate(tag);
+        assertEquals(GatheringStrategy.HAMMER_AREA, CopperGolemData.gatheringStrategy(tag));
     }
 
     @Test

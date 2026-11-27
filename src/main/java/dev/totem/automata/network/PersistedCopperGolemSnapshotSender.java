@@ -5,9 +5,12 @@ import dev.totem.automata.copper.CopperGolemActivityResolver;
 import dev.totem.automata.copper.CopperGolemBinding;
 import dev.totem.automata.copper.CopperGolemData;
 import dev.totem.automata.copper.CopperGolemFuelService;
+import dev.totem.automata.copper.AutomataServerConfig;
 import dev.totem.automata.copper.GatheringConfiguration;
 import dev.totem.automata.copper.GatheringLlmState;
+import dev.totem.automata.copper.GatheringStorage;
 import dev.totem.automata.copper.GolemLlmState;
+import dev.totem.automata.excavation.TotemExcavationHammerAdapter;
 import dev.totem.automata.copper.SortingBindingService;
 import dev.totem.automata.copper.SortingDestinationService;
 import dev.totem.automata.copper.SortingLlmState;
@@ -61,6 +64,9 @@ public final class PersistedCopperGolemSnapshotSender implements BiConsumer<net.
         ItemStack fuel = CopperGolemFuelService.readFuelStack(tag, level);
         ItemStack tool = CopperGolemData.readItemStack(tag, GATHERING_TOOL, level.registryAccess());
         ItemStack storage = CopperGolemData.readItemStack(tag, GATHERING_STORAGE, level.registryAccess());
+        int carriedCount = GatheringStorage.totalCount(GatheringStorage.read(tag, level.registryAccess()));
+        int carriedCapacity = AutomataServerConfig.maxCarriedItemCount();
+        boolean validHammerSelection = TotemExcavationHammerAdapter.areaSelection(tool, level).isPresent();
         List<CopperWrenchBindingsPayload.BindingEntry> bindings = SortingBindingService.getBindings(tag).stream()
                 .map(binding -> bindingEntry(server, tag, binding))
                 .toList();
@@ -87,7 +93,9 @@ public final class PersistedCopperGolemSnapshotSender implements BiConsumer<net.
                 gatheringLlm.allowedBlockIds().size() + gatheringLlm.deniedBlockIds().size(),
                 gatheringLlm.allowedTags().size() + gatheringLlm.deniedTags().size(),
                 gatheringLlm.allowedBlockIds(), gatheringLlm.deniedBlockIds(), gatheringLlm.allowedTags(), gatheringLlm.deniedTags(),
-                bindings
+                bindings,
+                CopperGolemData.gatheringStrategy(tag).id(),
+                TotemExcavationHammerAdapter.isAvailable(), carriedCount, carriedCapacity, validHammerSelection
         );
     }
 

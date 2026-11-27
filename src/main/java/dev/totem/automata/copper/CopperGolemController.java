@@ -17,11 +17,25 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CopperGolemController {
     private static final int PRUNE_BINDINGS_INTERVAL_TICKS = 20;
 
+    private final GolemAreaJobManager areaJobs;
+    private final CopperGolemAreaJobStatusPublisher areaStatusPublisher = new CopperGolemAreaJobStatusPublisher();
     private final Map<UUID, ResourceKey<Level>> tracked = new ConcurrentHashMap<>();
     private final Map<UUID, CopperGolem> trackedEntities = new ConcurrentHashMap<>();
     private int pruneBindingsTicker;
-    private int scanRotationIndex;
+    private int ordinaryScanRotationIndex;
+    private int areaScanRotationIndex;
+    private int sharedScanRotationIndex;
+    private int validationRotationIndex;
+    private int commitRotationIndex;
     private Diagnostics diagnostics = Diagnostics.EMPTY;
+
+    public CopperGolemController() {
+        this(new GolemAreaJobManager());
+    }
+
+    public CopperGolemController(GolemAreaJobManager areaJobs) {
+        this.areaJobs = areaJobs;
+    }
 
     public void tick(MinecraftServer server, CopperGolemBehavior behavior) {
         boolean shouldPruneBindings = ++pruneBindingsTicker >= PRUNE_BINDINGS_INTERVAL_TICKS;
@@ -40,12 +54,19 @@ public final class CopperGolemController {
         tracked.remove(golem.getUUID());
         trackedEntities.remove(golem.getUUID());
         GatheringNavigation.forget(golem.getUUID());
+        areaJobs.cancel(golem.getUUID());
     }
 
     public void clear() {
         tracked.clear();
         trackedEntities.clear();
-        scanRotationIndex = 0;
+        areaJobs.clear();
+        areaStatusPublisher.clear();
+        ordinaryScanRotationIndex = 0;
+        areaScanRotationIndex = 0;
+        sharedScanRotationIndex = 0;
+        validationRotationIndex = 0;
+        commitRotationIndex = 0;
         diagnostics = Diagnostics.EMPTY;
         GatheringNavigation.clearTransientState();
     }
@@ -83,12 +104,38 @@ public final class CopperGolemController {
         }
         loaded.sort(Comparator.comparing(value -> value.golem().getUUID()));
 
+        List<UUID> ordinarySearchers = loaded.stream()
+                .filter(value -> value.scheduling().shouldTick() && value.scheduling().needsOrdinaryScanBudget())
+                .map(value -> value.golem().getUUID())
+                .toList();
+        List<UUID> areaSearchers = loaded.stream()
+                .filter(value -> value.scheduling().shouldTick() && value.scheduling().needsAreaScanBudget())
+                .map(value -> value.golem().getUUID())
+                .toList();
+        CopperGolemScanBudget.SharedAllocation scanAllocation = CopperGolemScanBudget.allocateShared(
+                ordinarySearchers, areaSearchers, ordinaryScanRotationIndex,
+                areaScanRotationIndex, sharedScanRotationIndex);
+        ordinaryScanRotationIndex = scanAllocation.nextOrdinaryStartIndex();
+        areaScanRotationIndex = scanAllocation.nextAreaStartIndex();
+        sharedScanRotationIndex = scanAllocation.nextSharedStartIndex();
         List<UUID> searchers = loaded.stream()
                 .filter(value -> value.scheduling().shouldTick() && value.scheduling().needsScanBudget())
                 .map(value -> value.golem().getUUID())
                 .toList();
-        CopperGolemScanBudget.Allocation allocation = CopperGolemScanBudget.allocate(searchers, scanRotationIndex);
-        scanRotationIndex = allocation.nextStartIndex();
+        List<UUID> areaJobsReady = loaded.stream()
+                .filter(value -> value.scheduling().shouldTick()
+                        && value.scheduling().needsAreaScanBudget()
+                        && areaJobs.hasJob(value.golem().getUUID()))
+                .map(value -> value.golem().getUUID())
+                .toList();
+        CopperGolemScanBudget.Allocation validationAllocation = CopperGolemScanBudget.allocate(
+                searchers, validationRotationIndex, 1,
+                GolemAreaJobManager.MAX_COSTLY_VALIDATIONS_PER_SERVER_TICK);
+        validationRotationIndex = validationAllocation.nextStartIndex();
+        CopperGolemScanBudget.Allocation commitAllocation = CopperGolemScanBudget.allocate(
+                areaJobsReady, commitRotationIndex, 1,
+                GolemAreaJobManager.MAX_EXTRA_TARGET_COMMITS_PER_SERVER_TICK);
+        commitRotationIndex = commitAllocation.nextStartIndex();
 
         int ticked = 0;
         int inspected = 0;
@@ -101,11 +148,26 @@ public final class CopperGolemController {
                     value.level(),
                     value.golem(),
                     shouldPruneBindings,
-                    allocation.grant(value.golem().getUUID())
+                    scanAllocation.ordinaryGrant(value.golem().getUUID()),
+                    scanAllocation.areaGrant(value.golem().getUUID()),
+                    validationAllocation.grant(value.golem().getUUID()) > 0,
+                    commitAllocation.grant(value.golem().getUUID()) > 0
             ).scanPositionsInspected();
             ticked++;
         }
-        diagnostics = new Diagnostics(tracked.size(), ticked, searchers.size(), inspected);
+        long gameTime = loaded.stream().mapToLong(value -> value.level().getGameTime()).max().orElse(0L);
+        GolemAreaJobManager.JobDiagnostics jobDiagnostics = areaJobs.diagnostics(gameTime);
+        int ordinaryCredits = scanAllocation.ordinaryGrants().values().stream().mapToInt(Integer::intValue).sum();
+        int areaCredits = scanAllocation.areaGrants().values().stream().mapToInt(Integer::intValue).sum();
+        diagnostics = new Diagnostics(
+                tracked.size(), ticked, searchers.size(), inspected,
+                jobDiagnostics.activeJobs(), jobDiagnostics.oldestJobAgeTicks(),
+                ordinaryCredits, areaCredits, validationAllocation.totalGranted(), commitAllocation.totalGranted(),
+                scanAllocation.totalGranted() >= CopperGolemScanBudget.SERVER_LIMIT,
+                validationAllocation.totalGranted() >= GolemAreaJobManager.MAX_COSTLY_VALIDATIONS_PER_SERVER_TICK,
+                commitAllocation.totalGranted() >= GolemAreaJobManager.MAX_EXTRA_TARGET_COMMITS_PER_SERVER_TICK,
+                jobDiagnostics.cancelledJobs(), jobDiagnostics.committedTargets());
+        areaStatusPublisher.tick(server, areaJobs);
     }
 
     public Diagnostics diagnostics() {
@@ -119,7 +181,14 @@ public final class CopperGolemController {
     private record LoadedGolem(ServerLevel level, CopperGolem golem, CopperGolemBehavior.Scheduling scheduling) {
     }
 
-    public record Diagnostics(int tracked, int ticked, int searchers, int scanPositionsInspected) {
-        private static final Diagnostics EMPTY = new Diagnostics(0, 0, 0, 0);
+    public record Diagnostics(int tracked, int ticked, int searchers, int scanPositionsInspected,
+                              int activeAreaJobs, long oldestAreaJobAgeTicks,
+                              int ordinaryScanCreditsGranted, int areaScanCreditsGranted,
+                              int costlyValidationCreditsGranted, int extraCommitCreditsGranted,
+                              boolean scanBudgetExhausted, boolean validationBudgetExhausted,
+                              boolean commitBudgetExhausted,
+                              long cancelledAreaJobs, long committedAreaTargets) {
+        private static final Diagnostics EMPTY = new Diagnostics(
+                0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false, false, false, 0, 0);
     }
 }

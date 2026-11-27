@@ -36,6 +36,29 @@ class GatheringRuntimeStateTest {
         assertEquals(CopperGolemActivity.BLOCKED_NO_VALID_TARGET, CopperGolemData.activity(tag));
     }
 
+    @Test void areaJobMarkerIsClearedWithItsUncommittedTarget() {
+        CompoundTag tag = new CompoundTag();
+        BlockPos target = new BlockPos(4, 70, 2);
+        GatheringRuntimeState.assignAreaJobTarget(tag, target);
+        assertTrue(GatheringRuntimeState.isAreaJobTarget(tag));
+        assertEquals(target, GatheringRuntimeState.target(tag).orElseThrow());
+
+        GatheringRuntimeState.clearTarget(tag);
+        assertFalse(GatheringRuntimeState.isAreaJobTarget(tag));
+        assertTrue(GatheringRuntimeState.target(tag).isEmpty());
+    }
+
+    @Test void ordinarySearchResetDoesNotOrphanAnInFlightAreaTarget() {
+        CompoundTag tag = new CompoundTag();
+        BlockPos target = new BlockPos(7, 70, 9);
+        GatheringRuntimeState.assignAreaJobTarget(tag, target);
+
+        GatheringRuntimeState.resetSearch(tag, true);
+
+        assertTrue(GatheringRuntimeState.isAreaJobTarget(tag));
+        assertEquals(target, GatheringRuntimeState.target(tag).orElseThrow());
+    }
+
     @Test void unchangedActivityDoesNotMutateTheTag() {
         CompoundTag tag = new CompoundTag();
         assertTrue(GatheringRuntimeState.setActivity(tag, CopperGolemActivity.SEARCHING));

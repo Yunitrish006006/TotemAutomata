@@ -1,6 +1,8 @@
 package dev.totem.automata.network;
 
 import org.junit.jupiter.api.Test;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,5 +30,78 @@ class CopperWrenchBindingsPayloadTest {
         assertEquals("minecraft:overworld", payload.gatheringArea().dimension());
         assertEquals("minecraft:diamond", payload.bindings().getFirst().itemId());
         assertTrue(payload.infiniteFuel());
+    }
+
+    @Test
+    void gatheringStrategyAndOptionalModuleAvailabilityRoundTrip() {
+        CopperWrenchBindingsPayload legacyShape = new CopperWrenchBindingsPayload(
+                UUID.randomUUID(), 1, false, "gathering", "stopped", "minecraft:air", 0, 0, false,
+                "minecraft:air", 0, 0, 0, "minecraft:air", 0, "", "", "", 0,
+                null, null, List.of(), false, "", 0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
+        CopperWrenchBindingsPayload payload = new CopperWrenchBindingsPayload(
+                legacyShape.golemId(), legacyShape.revision(), legacyShape.running(), legacyShape.mode(), legacyShape.activity(),
+                legacyShape.fuelItemId(), legacyShape.fuelCount(), legacyShape.fuelTicks(), legacyShape.infiniteFuel(),
+                legacyShape.gatheringToolItemId(), legacyShape.gatheringToolCount(), legacyShape.gatheringToolDamage(),
+                legacyShape.gatheringToolMaxDamage(), legacyShape.gatheringStorageItemId(), legacyShape.gatheringStorageCount(),
+                legacyShape.llmApiUrl(), legacyShape.llmApiKey(), legacyShape.llmModel(), legacyShape.llmActiveCount(),
+                legacyShape.sourceContainer(), legacyShape.gatheringArea(), legacyShape.gatheringManualTargets(),
+                legacyShape.gatheringLlmEnabled(), legacyShape.gatheringLlmPrompt(), legacyShape.gatheringLlmCachedBlockIds(),
+                legacyShape.gatheringLlmCachedTags(), legacyShape.gatheringLlmAllowedBlockIds(), legacyShape.gatheringLlmDeniedBlockIds(),
+                legacyShape.gatheringLlmAllowedTags(), legacyShape.gatheringLlmDeniedTags(), legacyShape.bindings(),
+                "hammer-area", true, 13, 32, true);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            CopperWrenchBindingsPayload.CODEC.encode(buffer, payload);
+            CopperWrenchBindingsPayload decoded = CopperWrenchBindingsPayload.CODEC.decode(buffer);
+            assertEquals("hammer-area", decoded.gatheringStrategy());
+            assertTrue(decoded.hammerAreaAvailable());
+            assertEquals(13, decoded.gatheringCarriedCount());
+            assertEquals(32, decoded.gatheringCapacity());
+            assertTrue(decoded.hammerAreaSelectionValid());
+        } finally {
+            buffer.release();
+        }
+    }
+
+    @Test
+    void rejectsUnboundedCarriedStorageStatus() {
+        CopperWrenchBindingsPayload payload = new CopperWrenchBindingsPayload(
+                UUID.randomUUID(), 1, false, "gathering", "stopped", "minecraft:air", 0, 0, false,
+                "minecraft:air", 0, 0, 0, "minecraft:air", 0, "", "", "", 0,
+                null, null, List.of(), false, "", 0, 0, List.of(), List.of(), List.of(), List.of(), List.of());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> new CopperWrenchBindingsPayload(payload.golemId(), payload.revision(), payload.running(),
+                        payload.mode(), payload.activity(), payload.fuelItemId(), payload.fuelCount(), payload.fuelTicks(),
+                        payload.infiniteFuel(), payload.gatheringToolItemId(), payload.gatheringToolCount(),
+                        payload.gatheringToolDamage(), payload.gatheringToolMaxDamage(), payload.gatheringStorageItemId(),
+                        payload.gatheringStorageCount(), payload.llmApiUrl(), payload.llmApiKey(), payload.llmModel(),
+                        payload.llmActiveCount(), payload.sourceContainer(), payload.gatheringArea(),
+                        payload.gatheringManualTargets(), payload.gatheringLlmEnabled(), payload.gatheringLlmPrompt(),
+                        payload.gatheringLlmCachedBlockIds(), payload.gatheringLlmCachedTags(),
+                        payload.gatheringLlmAllowedBlockIds(), payload.gatheringLlmDeniedBlockIds(),
+                        payload.gatheringLlmAllowedTags(), payload.gatheringLlmDeniedTags(), payload.bindings(),
+                        "hammer-area", true, 65, 64, false));
+    }
+
+    @Test
+    void observerProtocolTwoOwnerBytesRetainTheirOriginalShape() {
+        CopperWrenchBindingsPayload payload = new CopperWrenchBindingsPayload(
+                UUID.randomUUID(), 3, true, "gathering", "working", "minecraft:coal", 2, 80, false,
+                "totem:excavation/iron_hammer", 1, 4, 250, "minecraft:stone", 5,
+                "", "", "", 0, null, null, List.of("minecraft:stone"), false, "", 0, 0,
+                List.of(), List.of(), List.of(), List.of(), List.of(), "hammer-area", true,
+                12, 32, true);
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            CopperWrenchBindingsPayload.OBSERVER_PROTOCOL_V2_CODEC.encode(buffer, payload);
+            CopperWrenchBindingsPayload decoded = CopperWrenchBindingsPayload.OBSERVER_PROTOCOL_V2_CODEC.decode(buffer);
+            assertEquals(payload.golemId(), decoded.golemId());
+            assertEquals("hammer-area", decoded.gatheringStrategy());
+            assertEquals(0, decoded.gatheringCarriedCount());
+            assertEquals(16, decoded.gatheringCapacity());
+            assertTrue(!decoded.hammerAreaSelectionValid());
+        } finally {
+            buffer.release();
+        }
     }
 }

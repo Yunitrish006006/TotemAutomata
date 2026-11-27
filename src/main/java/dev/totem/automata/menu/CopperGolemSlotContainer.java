@@ -9,9 +9,9 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Live Copper Golem container with fuel, tool, and sixteen carried-item display slots. */
+/** Live Copper Golem container with fuel, tool, and bounded carried-item display slots. */
 public final class CopperGolemSlotContainer implements Container {
-    public static final int FUEL = 0, GATHERING_TOOL = 1, GATHERING_STORAGE_START = 2, GATHERING_STORAGE_SLOTS = 16;
+    public static final int FUEL = 0, GATHERING_TOOL = 1, GATHERING_STORAGE_START = 2, GATHERING_STORAGE_SLOTS = 64;
     public static final int SIZE = GATHERING_STORAGE_START + GATHERING_STORAGE_SLOTS;
     private final CopperGolem golem;
     private final ServerPlayer viewer;

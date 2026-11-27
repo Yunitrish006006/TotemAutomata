@@ -18,9 +18,14 @@ def includeTotemExcavationRuntime = providers.gradleProperty('includeTotemExcava
 def automataRestartProbePhase = providers.gradleProperty('totemAutomataRestartProbePhase')
         .orElse(providers.environmentVariable('TOTEM_AUTOMATA_RESTART_PROBE_PHASE'))
         .orNull
-def automataRestartProbeMarkerDirectory = providers.gradleProperty('totemAutomataRestartProbeMarkerDir')
+def automataRestartProbeMarkerDirectorySetting = providers.gradleProperty('totemAutomataRestartProbeMarkerDir')
         .orElse(providers.environmentVariable('TOTEM_AUTOMATA_RESTART_PROBE_MARKER_DIR'))
         .orNull
+def automataRestartProbeMarkerDirectory = automataRestartProbeMarkerDirectorySetting == null
+        ? null
+        : file(automataRestartProbeMarkerDirectorySetting).absolutePath
+def automataRestartProbeRunDirectory = providers.gradleProperty('totemAutomataRestartProbeRunDir')
+        .getOrElse('run/automataRestartProbe')
 
 loom {
     splitEnvironmentSourceSets()
@@ -48,7 +53,7 @@ loom {
             server()
             setConfigName('TotemAutomata Restart Probe')
             ideConfigGenerated(false)
-            runDir('run/automataRestartProbe')
+            runDir(automataRestartProbeRunDirectory)
             source sourceSets.gametest
             programArg('--nogui')
             if (automataRestartProbePhase != null) {
@@ -57,6 +62,29 @@ loom {
             if (automataRestartProbeMarkerDirectory != null) {
                 environmentVariable('TOTEM_AUTOMATA_RESTART_PROBE_MARKER_DIR', automataRestartProbeMarkerDirectory)
             }
+        }
+        hammerAreaBenchmark {
+            server()
+            setConfigName('TotemAutomata Hammer Area Benchmark')
+            ideConfigGenerated(false)
+            runDir('run/hammerAreaBenchmark')
+            source sourceSets.gametest
+            programArg('--nogui')
+            environmentVariable('TOTEM_AUTOMATA_AREA_BENCHMARK_ENABLED', 'true')
+            environmentVariable('TOTEM_AUTOMATA_AREA_BENCHMARK_REPORT_DIR',
+                    file('run/hammerAreaBenchmark').absolutePath)
+        }
+        hammerAreaMaxVolumeProbe {
+            server()
+            setConfigName('TotemAutomata Hammer Area Max Volume Probe')
+            ideConfigGenerated(false)
+            runDir('run/hammerAreaMaxVolumeProbe')
+            source sourceSets.gametest
+            programArg('--nogui')
+            environmentVariable('TOTEM_AUTOMATA_AREA_BENCHMARK_ENABLED', 'true')
+            environmentVariable('TOTEM_AUTOMATA_AREA_BENCHMARK_MAX_VOLUME', 'true')
+            environmentVariable('TOTEM_AUTOMATA_AREA_BENCHMARK_REPORT_DIR',
+                    file('run/hammerAreaMaxVolumeProbe').absolutePath)
         }
     }
 }
@@ -211,17 +239,114 @@ tasks.named('runClientGameTest').configure {
     }
 }
 
+tasks.named('runHammerAreaBenchmark').configure {
+    doFirst {
+        def benchmarkRunDir = file('run/hammerAreaBenchmark')
+        benchmarkRunDir.mkdirs()
+        new File(benchmarkRunDir, 'eula.txt').text = 'eula=true\n'
+        new File(benchmarkRunDir, 'server.properties').text = '''
+level-name=world
+server-ip=127.0.0.1
+server-port=0
+online-mode=true
+view-distance=2
+simulation-distance=2
+spawn-protection=0
+enable-command-block=false
+pause-when-empty-seconds=0
+'''.trim() + '\n'
+        new File(benchmarkRunDir, 'hammer-area-benchmark.json').delete()
+    }
+    doLast {
+        def reportFile = file('run/hammerAreaBenchmark/hammer-area-benchmark.json')
+        if (!reportFile.isFile()) {
+            throw new GradleException("Hammer-area benchmark did not write ${reportFile}")
+        }
+        def report = new groovy.json.JsonSlurper().parse(reportFile)
+        if (report.passes != true) {
+            throw new GradleException("Hammer-area benchmark missed its p95/p99 performance gates; see ${reportFile}")
+        }
+    }
+}
+
+tasks.named('runHammerAreaMaxVolumeProbe').configure {
+    doFirst {
+        def probeRunDir = file('run/hammerAreaMaxVolumeProbe')
+        probeRunDir.mkdirs()
+        new File(probeRunDir, 'eula.txt').text = 'eula=true\n'
+        new File(probeRunDir, 'server.properties').text = '''
+level-name=world
+server-ip=127.0.0.1
+server-port=0
+online-mode=true
+view-distance=2
+simulation-distance=2
+spawn-protection=0
+enable-command-block=false
+pause-when-empty-seconds=0
+'''.trim() + '\n'
+        new File(probeRunDir, 'hammer-area-max-volume-report.json').delete()
+    }
+    doLast {
+        def reportFile = file('run/hammerAreaMaxVolumeProbe/hammer-area-max-volume-report.json')
+        if (!reportFile.isFile()) {
+            throw new GradleException("Hammer-area max-volume probe did not write ${reportFile}")
+        }
+        def report = new groovy.json.JsonSlurper().parse(reportFile)
+        if (report.passes != true || report.golems != 1 || report.fixtureChunkTickets != 16
+                || report.syntheticEfficiencyLevel != 20 || report.selectionVolume != 262144
+                || report.cheapCandidates != 4096 || report.measuredTicksPerCondition < 1200
+                || report.throughputScope != 'first_job_elapsed' || report.firstJobCompletionTicks <= 0
+                || report.firstJobCompletionSeconds <= 0 || report.completedPlanningCycles < 1
+                || report.validatedCandidatesPerSecond <= 0
+                || report.queueDelayTicks.p50 <= report.warmupTicksPerCondition) {
+            throw new GradleException("Hammer-area max-volume probe did not satisfy D.3c workload or latency gates; see ${reportFile}")
+        }
+    }
+}
+
 tasks.named('runAutomataRestartProbe').configure {
     doFirst {
-        File runDirectory = file('run/automataRestartProbe')
+        File runDirectory = file(automataRestartProbeRunDirectory)
         runDirectory.mkdirs()
         new File(runDirectory, 'eula.txt').text = 'eula=true\n'
+        File serverProperties = new File(runDirectory, 'server.properties')
+        if (automataRestartProbeRunDirectory != 'run/automataRestartProbe') {
+            serverProperties.text = 'server-port=25571\nonline-mode=false\n'
+        } else if (!serverProperties.exists()) {
+            serverProperties.text = 'server-port=25571\nonline-mode=false\n'
+        }
+        if (automataRestartProbePhase != null) {
+            File markerDirectory = automataRestartProbeMarkerDirectory == null
+                    ? new File(runDirectory, 'automata-restart-probe')
+                    : file(automataRestartProbeMarkerDirectory)
+            markerDirectory.mkdirs()
+            ["${automataRestartProbePhase}.ok", "${automataRestartProbePhase}.failure"].each { name ->
+                File marker = new File(markerDirectory, name)
+                if (marker.exists() && !marker.delete()) {
+                    throw new GradleException("Could not clear stale Automata probe marker ${marker}")
+                }
+            }
+        }
+    }
+    doLast {
+        if (automataRestartProbePhase != null) {
+            File markerDirectory = automataRestartProbeMarkerDirectory == null
+                    ? new File(file(automataRestartProbeRunDirectory), 'automata-restart-probe')
+                    : file(automataRestartProbeMarkerDirectory)
+            File success = new File(markerDirectory, "${automataRestartProbePhase}.ok")
+            File failure = new File(markerDirectory, "${automataRestartProbePhase}.failure")
+            if (!success.isFile() || failure.exists()) {
+                throw new GradleException("Automata restart probe phase '${automataRestartProbePhase}' did not write a clean success marker in ${markerDirectory}")
+            }
+        }
     }
 }
 
 tasks.named('generateDLIConfig').configure {
     inputs.property('totemAutomataRestartProbePhase', automataRestartProbePhase ?: '')
     inputs.property('totemAutomataRestartProbeMarkerDirectory', automataRestartProbeMarkerDirectory ?: '')
+    inputs.property('totemAutomataRestartProbeRunDirectory', automataRestartProbeRunDirectory)
 }
 
 java {

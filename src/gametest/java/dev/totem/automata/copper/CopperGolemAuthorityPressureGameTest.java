@@ -3,6 +3,7 @@ package dev.totem.automata.copper;
 import dev.totem.automata.network.CopperGolemModePayload;
 import dev.totem.automata.network.CopperGolemOperationPayload;
 import dev.totem.automata.network.PersistedCopperGolemPayloadHandler;
+import dev.totem.automata.network.SetCopperGolemGatheringStrategyPayload;
 import dev.totem.automata.network.UpdateCopperGolemGatheringLlmPayload;
 import dev.totem.automata.registry.AutomataRegistries;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -53,6 +54,13 @@ public final class CopperGolemAuthorityPressureGameTest {
             require(helper, CopperGolemData.mode(accepted) == CopperGolemMode.GATHERING,
                     "Accepted mode mutation did not enter gathering mode");
 
+            handler.setGatheringStrategy(player, new SetCopperGolemGatheringStrategyPayload(
+                    golem.getUUID(), GatheringStrategy.HAMMER_AREA.id(), acceptedRevision));
+            accepted = CopperGolemData.readEntityTag(golem);
+            require(helper, CopperGolemData.gatheringStrategy(accepted) == GatheringStrategy.HAMMER_AREA,
+                    "Authorized hammer-area strategy was not persisted");
+            acceptedRevision = revision(accepted);
+
             handler.setOperation(player, new CopperGolemOperationPayload(
                     golem.getUUID(), true, initialRevision));
             handler.updateGatheringLlm(player, new UpdateCopperGolemGatheringLlmPayload(
@@ -100,6 +108,48 @@ public final class CopperGolemAuthorityPressureGameTest {
         } finally {
             first.discard();
             second.discard();
+            golem.discard();
+        }
+    }
+
+    @GameTest(maxTicks = 40)
+    public void acceptedStopCancelsTransientAreaWorkAndKeepsGatheringConfiguration(GameTestHelper helper) {
+        CopperGolem golem = spawnCopperGolem(helper, GOLEM_POS);
+        ServerPlayer player = createBoundPlayer(helper, golem, GOLEM_POS.offset(1, 0, 0));
+        AtomicInteger cancellations = new AtomicInteger();
+        PersistedCopperGolemPayloadHandler handler = new PersistedCopperGolemPayloadHandler(
+                (viewer, target) -> { }, cancelledId -> {
+                    if (golem.getUUID().equals(cancelledId)) cancellations.incrementAndGet();
+                });
+        try {
+            int revision = initializeAndReadRevision(golem);
+            handler.setMode(player, new CopperGolemModePayload(
+                    golem.getUUID(), CopperGolemMode.GATHERING.id(), revision));
+            CompoundTag tag = CopperGolemData.readEntityTag(golem);
+            tag.putString(CopperGolemData.TAG_GATHERING_STRATEGY, GatheringStrategy.HAMMER_AREA.id());
+            GatheringRuntimeState.assignAreaJobTarget(tag, GOLEM_POS.offset(2, 0, 0));
+            CopperGolemData.writeEntityTag(golem, tag);
+            int currentRevision = revision(CopperGolemData.readEntityTag(golem));
+
+            handler.setOperation(player, new CopperGolemOperationPayload(
+                    golem.getUUID(), true, currentRevision));
+            currentRevision = revision(CopperGolemData.readEntityTag(golem));
+            handler.setOperation(player, new CopperGolemOperationPayload(
+                    golem.getUUID(), false, currentRevision));
+
+            CompoundTag stopped = CopperGolemData.readEntityTag(golem);
+            require(helper, cancellations.get() == 1,
+                    "Accepted stop did not immediately cancel exactly this Golem's transient area job");
+            require(helper, GatheringRuntimeState.target(stopped).isEmpty()
+                            && !GatheringRuntimeState.isAreaJobTarget(stopped),
+                    "Accepted stop retained the uncommitted area-job target");
+            require(helper, CopperGolemData.mode(stopped) == CopperGolemMode.GATHERING
+                            && CopperGolemData.gatheringStrategy(stopped) == GatheringStrategy.HAMMER_AREA
+                            && !stopped.getBooleanOr(CopperGolemData.TAG_TRANSPORT_ENABLED, true),
+                    "Accepted stop erased gathering strategy or left work enabled");
+            helper.succeed();
+        } finally {
+            player.discard();
             golem.discard();
         }
     }

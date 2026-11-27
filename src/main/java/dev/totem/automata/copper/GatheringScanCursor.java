@@ -29,7 +29,16 @@ public final class GatheringScanCursor {
 
     public record Bounds(int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {
         public Bounds { if (minX > maxX || minY > maxY || minZ > maxZ) throw new IllegalArgumentException("inverted gathering bounds"); }
-        public long volume() { return ((long) maxX - minX + 1) * ((long) maxY - minY + 1) * ((long) maxZ - minZ + 1); }
+        public long volume() {
+            long x = (long) maxX - minX + 1;
+            long y = (long) maxY - minY + 1;
+            long z = (long) maxZ - minZ + 1;
+            try {
+                return Math.multiplyExact(Math.multiplyExact(x, y), z);
+            } catch (ArithmeticException overflow) {
+                return Long.MAX_VALUE;
+            }
+        }
         public boolean contains(BlockPos pos) { return pos.getX() >= minX && pos.getX() <= maxX && pos.getY() >= minY && pos.getY() <= maxY && pos.getZ() >= minZ && pos.getZ() <= maxZ; }
         public BlockPos topDownPositionAt(long index) {
             if (index < 0 || index >= volume()) throw new IndexOutOfBoundsException("gathering scan index " + index);

@@ -6,8 +6,12 @@ import dev.totem.automata.copper.CopperGolemData;
 import dev.totem.automata.copper.CopperGolemLlmClient;
 import dev.totem.automata.copper.CopperGolemMode;
 import dev.totem.automata.copper.CopperGolemStateMutation;
+import dev.totem.automata.copper.GatheringStrategy;
+import dev.totem.automata.excavation.TotemExcavationHammerAdapter;
+import dev.totem.automata.excavation.HammerAreaSelection;
 import dev.totem.automata.copper.CopperGolemWrenchAccess;
 import dev.totem.automata.copper.GatheringRuntimeState;
+import dev.totem.automata.copper.GatheringBreakProgress;
 import dev.totem.automata.copper.SortingBindingService;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -33,6 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * External, server-authoritative implementation of the preserved Copper
@@ -50,9 +55,17 @@ public final class PersistedCopperGolemPayloadHandler implements CopperGolemPayl
     private static final Set<UUID> PENDING_CONNECTION_TESTS = ConcurrentHashMap.newKeySet();
 
     private final BiConsumer<ServerPlayer, CopperGolem> refresher;
+    private final Consumer<UUID> areaJobCanceller;
 
     public PersistedCopperGolemPayloadHandler(BiConsumer<ServerPlayer, CopperGolem> refresher) {
+        this(refresher, ignored -> { });
+    }
+
+    public PersistedCopperGolemPayloadHandler(
+            BiConsumer<ServerPlayer, CopperGolem> refresher,
+            Consumer<UUID> areaJobCanceller) {
         this.refresher = refresher == null ? (player, golem) -> { } : refresher;
+        this.areaJobCanceller = areaJobCanceller == null ? ignored -> { } : areaJobCanceller;
     }
 
     @Override
@@ -75,14 +88,39 @@ public final class PersistedCopperGolemPayloadHandler implements CopperGolemPayl
     }
 
     @Override
+    public void setGatheringStrategy(ServerPlayer player, SetCopperGolemGatheringStrategyPayload payload) {
+        withGolem(player, payload.golemId(), payload.revision(), golem -> {
+            CompoundTag tag = CopperGolemData.readEntityTag(golem);
+            if (CopperGolemData.mode(tag) != CopperGolemMode.GATHERING) {
+                refresh(player, golem);
+                return;
+            }
+            GatheringStrategy requested = GatheringStrategy.fromId(payload.strategy());
+            if (requested == GatheringStrategy.HAMMER_AREA && !TotemExcavationHammerAdapter.isAvailable()) {
+                refresh(player, golem);
+                return;
+            }
+            if (CopperGolemStateMutation.setGatheringStrategy(tag, requested)) {
+                CopperGolemData.writeEntityTag(golem, tag);
+            }
+            refresh(player, golem);
+        });
+    }
+
+    @Override
     public void setOperation(ServerPlayer player, CopperGolemOperationPayload payload) {
         withGolem(player, payload.golemId(), payload.revision(), golem -> {
             CompoundTag tag = CopperGolemData.readEntityTag(golem);
             CopperGolemStateMutation.setTransportEnabled(tag, payload.running());
-            CopperGolemData.writeEntityTag(golem, tag);
             if (!payload.running() && CopperGolemData.mode(tag) == CopperGolemMode.GATHERING) {
+                areaJobCanceller.accept(golem.getUUID());
+                if (GatheringRuntimeState.isAreaJobTarget(tag)) {
+                    GatheringRuntimeState.clearTarget(tag);
+                    GatheringBreakProgress.clear(tag);
+                }
                 golem.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             }
+            CopperGolemData.writeEntityTag(golem, tag);
             resetTransportMemories(golem);
             refresh(player, golem);
         });
@@ -272,7 +310,7 @@ public final class PersistedCopperGolemPayloadHandler implements CopperGolemPayl
 
     private static CopperGolemVisualizationPayload invalidVisualization(ServerPlayer player, UUID golemId) {
         return new CopperGolemVisualizationPayload(golemId, false, player.level().dimension().identifier().toString(),
-                0, 0, 0, "", "", null, null, null, List.of());
+                0, 0, 0, "", "", null, null, null, null, null, List.of());
     }
 
     private static CopperGolemVisualizationPayload visualization(CopperGolem golem) {
@@ -292,6 +330,28 @@ public final class PersistedCopperGolemPayloadHandler implements CopperGolemPayl
                         value.cornerB().isPresent(),
                         value.cornerB().map(BlockPos::getX).orElse(0), value.cornerB().map(BlockPos::getY).orElse(0), value.cornerB().map(BlockPos::getZ).orElse(0)
                 )).orElse(null);
+        CopperGolemVisualizationPayload.AreaEntry hammerArea = null;
+        CopperGolemVisualizationPayload.AreaEntry effectiveArea = null;
+        if (CopperGolemData.mode(tag) == CopperGolemMode.GATHERING
+                && CopperGolemData.gatheringStrategy(tag) == GatheringStrategy.HAMMER_AREA
+                && golem.level() instanceof ServerLevel level) {
+            ItemStack gatheringTool = CopperGolemData.readItemStack(
+                    tag, "totem_automata_gathering_tool_stack", level.registryAccess());
+            Optional<HammerAreaSelection> selection = TotemExcavationHammerAdapter.areaSelection(gatheringTool, level);
+            if (selection.isPresent()) {
+                HammerAreaSelection selected = selection.orElseThrow();
+                String selectedDimension = selected.dimension().identifier().toString();
+                hammerArea = completeArea(selectedDimension, selected.minCorner(), selected.maxCorner());
+                if (area != null && area.hasCornerA() && area.hasCornerB()
+                        && selectedDimension.equals(area.dimension())
+                        && level.dimension().identifier().toString().equals(selectedDimension)) {
+                    effectiveArea = CopperGolemVisualizationPayload.AreaEntry.intersection(
+                            hammerArea, new CopperGolemVisualizationPayload.AreaEntry(area.dimension(), true,
+                                    area.cornerAX(), area.cornerAY(), area.cornerAZ(), true,
+                                    area.cornerBX(), area.cornerBY(), area.cornerBZ()));
+                }
+            }
+        }
         CopperGolemVisualizationPayload.PosEntry target = CopperGolemData.mode(tag) == CopperGolemMode.GATHERING
                 ? GatheringRuntimeState.target(tag)
                 .map(pos -> new CopperGolemVisualizationPayload.PosEntry(golem.level().dimension().identifier().toString(), pos.getX(), pos.getY(), pos.getZ(), true))
@@ -299,7 +359,12 @@ public final class PersistedCopperGolemPayloadHandler implements CopperGolemPayl
                 : null;
         return new CopperGolemVisualizationPayload(golem.getUUID(), true, golem.level().dimension().identifier().toString(),
                 golem.getX(), golem.getY(), golem.getZ(), CopperGolemData.mode(tag).id(), CopperGolemData.activity(tag).id(),
-                source, area, target, destinations);
+                source, area, hammerArea, effectiveArea, target, destinations);
+    }
+
+    private static CopperGolemVisualizationPayload.AreaEntry completeArea(String dimension, BlockPos min, BlockPos max) {
+        return new CopperGolemVisualizationPayload.AreaEntry(dimension, true, min.getX(), min.getY(), min.getZ(),
+                true, max.getX(), max.getY(), max.getZ());
     }
 
     private static CopperGolemVisualizationPayload.PosEntry visualizationPosition(net.minecraft.server.MinecraftServer server, CopperGolemBinding binding) {

@@ -24,6 +24,7 @@ public final class CopperGolemPayloadRegistration {
             return;
         }
         PayloadTypeRegistry.serverboundPlay().register(CopperGolemModePayload.TYPE, CopperGolemModePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SetCopperGolemGatheringStrategyPayload.TYPE, SetCopperGolemGatheringStrategyPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(CopperGolemOperationPayload.TYPE, CopperGolemOperationPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(
                 CopperGolemGatheringTargetPayload.TYPE, CopperGolemGatheringTargetPayload.CODEC);
@@ -36,6 +37,8 @@ public final class CopperGolemPayloadRegistration {
         PayloadTypeRegistry.serverboundPlay().register(UpdateCopperGolemGatheringLlmPayload.TYPE, UpdateCopperGolemGatheringLlmPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(CopperGolemModePayload.TYPE,
                 (payload, context) -> context.server().execute(() -> handler.setMode(context.player(), payload)));
+        ServerPlayNetworking.registerGlobalReceiver(SetCopperGolemGatheringStrategyPayload.TYPE,
+                (payload, context) -> context.server().execute(() -> handler.setGatheringStrategy(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(CopperGolemOperationPayload.TYPE,
                 (payload, context) -> context.server().execute(() -> handler.setOperation(context.player(), payload)));
         ServerPlayNetworking.registerGlobalReceiver(CopperGolemGatheringTargetPayload.TYPE,
@@ -58,6 +61,7 @@ public final class CopperGolemPayloadRegistration {
     /** Registers the canonical clientbound payload types. */
     public static void registerClientboundTypes() {
         PayloadTypeRegistry.clientboundPlay().register(CopperWrenchBindingsPayload.TYPE, CopperWrenchBindingsPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(CopperGolemAreaJobStatusPayload.TYPE, CopperGolemAreaJobStatusPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(CopperGolemVisualizationPayload.TYPE, CopperGolemVisualizationPayload.CODEC);
     }
 }

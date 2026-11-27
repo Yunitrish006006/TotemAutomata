@@ -46,6 +46,18 @@ class CopperGolemStateMutationTest {
     }
 
     @Test
+    void gatheringStrategyMutationIsPersistentIdempotentAndResetsSearch() {
+        CompoundTag tag = new CompoundTag();
+        tag.putLong(GatheringRuntimeState.SCAN_INDEX, 17);
+        assertTrue(CopperGolemStateMutation.setGatheringStrategy(tag, GatheringStrategy.HAMMER_AREA));
+        assertEquals(GatheringStrategy.HAMMER_AREA, CopperGolemData.gatheringStrategy(tag));
+        assertEquals(1, tag.getIntOr(CopperGolemData.TAG_REVISION, 0));
+        assertFalse(tag.contains(GatheringRuntimeState.SCAN_INDEX));
+        assertFalse(CopperGolemStateMutation.setGatheringStrategy(tag, GatheringStrategy.HAMMER_AREA));
+        assertEquals(1, tag.getIntOr(CopperGolemData.TAG_REVISION, 0));
+    }
+
+    @Test
     void bindingAndGatheringLlmMutationsPreserveCacheRules() {
         CompoundTag tag = new CompoundTag();
         CopperGolemStateMutation.configureBindingLlm(tag, binding, true, "ores");

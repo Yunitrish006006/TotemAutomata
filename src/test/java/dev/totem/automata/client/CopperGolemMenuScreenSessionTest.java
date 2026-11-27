@@ -17,9 +17,11 @@ class CopperGolemMenuScreenSessionTest {
 
     @Test void routesOnlyItsGolemSnapshotAndDispatchesControllerCommands() {
         UUID id = UUID.randomUUID(); AtomicReference<CopperGolemMenuClientController.OperationCommand> operation = new AtomicReference<>();
+        AtomicReference<String> strategy = new AtomicReference<>();
         var sender = new CopperGolemMenuScreenSession.CommandSender() {
             @Override public void operation(CopperGolemMenuClientController.OperationCommand c) { operation.set(c); }
             @Override public void mode(CopperGolemMenuClientController.ModeCommand c) { }
+            @Override public void gatheringStrategy(UUID golemId, String value, int revision) { strategy.set(value + ":" + golemId + ":" + revision); }
             @Override public void bindingLlm(CopperGolemMenuClientController.BindingLlmCommand c) { }
             @Override public void bindingCache(CopperGolemMenuClientController.BindingCacheCommand c) { }
             @Override public void gatheringLlm(CopperGolemMenuClientController.GatheringLlmCommand c) { }
@@ -29,7 +31,8 @@ class CopperGolemMenuScreenSessionTest {
         };
         var session = new CopperGolemMenuScreenSession(id, sender);
         session.accept(payload(UUID.randomUUID())); assertTrue(session.controller().snapshot().isEmpty());
-        session.accept(payload(id)); session.toggleOperation();
+        session.accept(payload(id)); session.toggleOperation(); session.setGatheringStrategy("hammer-area");
         assertNotNull(operation.get()); assertTrue(operation.get().running()); assertEquals(id, operation.get().golemId());
+        assertEquals("hammer-area:" + id + ":2", strategy.get());
     }
 }

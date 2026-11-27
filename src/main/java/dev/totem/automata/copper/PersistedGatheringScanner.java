@@ -38,6 +38,18 @@ public final class PersistedGatheringScanner {
             Predicate<BlockPos> cheapCandidate,
             Predicate<BlockPos> expensiveCandidate
     ) {
+        return tick(tag, bounds, gameTime, budget, cheapCandidate, expensiveCandidate, true);
+    }
+
+    public static GatheringScanCursor.Step tick(
+            CompoundTag tag,
+            GatheringScanCursor.Bounds bounds,
+            long gameTime,
+            int budget,
+            Predicate<BlockPos> cheapCandidate,
+            Predicate<BlockPos> expensiveCandidate,
+            boolean allowExpensiveValidation
+    ) {
         Objects.requireNonNull(tag, "tag");
         Objects.requireNonNull(bounds, "bounds");
         Objects.requireNonNull(cheapCandidate, "cheapCandidate");
@@ -52,8 +64,13 @@ public final class PersistedGatheringScanner {
         GatheringScanCursor.Step step = GatheringScanCursor.scan(bounds, GatheringRuntimeState.scanCursor(tag),
                 GatheringRuntimeState.scanActivity(tag), GatheringRuntimeState.retryTick(tag), gameTime,
                 Math.min(GatheringScanCursor.DEFAULT_BUDGET, Math.max(0, budget)), cheapCandidate);
-        if (step.target().isPresent() && !expensiveCandidate.test(step.target().orElseThrow())) {
-            step = GatheringScanCursor.Step.searching(step.nextCursor(), step.inspectedPositions());
+        if (step.target().isPresent()) {
+            if (!allowExpensiveValidation) {
+                step = GatheringScanCursor.Step.searching(
+                        step.nextCursor() - 1, step.inspectedPositions());
+            } else if (!expensiveCandidate.test(step.target().orElseThrow())) {
+                step = GatheringScanCursor.Step.searching(step.nextCursor(), step.inspectedPositions());
+            }
         }
         GatheringRuntimeState.applyScanStep(tag, step);
         return step;

@@ -76,4 +76,20 @@ class GatheringStorageTest {
         assertTrue(normalized.stream().anyMatch(stack -> stack.is(Items.COBBLESTONE) && stack.getCount() == 5));
         assertTrue(normalized.stream().anyMatch(stack -> stack.is(Items.COAL) && stack.getCount() == 1));
     }
+
+    @Test
+    void configurableCapacitySupportsSixtyFourItemsWithoutTruncatingExistingStorage() {
+        List<ItemStack> existing = List.of(new ItemStack(Items.COBBLESTONE, 40), new ItemStack(Items.COAL, 23));
+        assertTrue(GatheringStorage.full(existing, 16));
+        assertFalse(GatheringStorage.canStore(existing, List.of(new ItemStack(Items.RAW_IRON, 1)), 16));
+        assertEquals(63, GatheringStorage.totalCount(GatheringStorage.addDrops(
+                existing, List.of(new ItemStack(Items.RAW_IRON, 1)), 16)));
+        assertTrue(GatheringStorage.canStore(existing, List.of(), 64));
+        List<ItemStack> expanded = GatheringStorage.addDrops(existing, List.of(new ItemStack(Items.RAW_IRON, 1)), 64);
+        assertEquals(64, GatheringStorage.totalCount(expanded));
+        assertFalse(GatheringStorage.canStore(expanded, List.of(new ItemStack(Items.FLINT, 1)), 64));
+        assertEquals(1, AutomataServerConfig.clampMaxCarriedItemCount(0));
+        assertEquals(16, AutomataServerConfig.clampMaxCarriedItemCount(16));
+        assertEquals(64, AutomataServerConfig.clampMaxCarriedItemCount(65));
+    }
 }

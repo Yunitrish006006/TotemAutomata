@@ -18,7 +18,8 @@ public interface CopperGolemBehavior {
     /** Computes scheduler eligibility once for a loaded Golem. */
     default Scheduling scheduling(ServerLevel level, CopperGolem golem) {
         boolean shouldTick = shouldTrack(golem);
-        return new Scheduling(shouldTick, shouldTick && needsScanBudget(golem));
+        boolean needsScan = shouldTick && needsScanBudget(golem);
+        return new Scheduling(shouldTick, needsScan, needsScan, false);
     }
 
     /** Budget-aware controller seam; legacy test behaviors keep the original callback. */
@@ -44,7 +45,52 @@ public interface CopperGolemBehavior {
         return TickResult.NONE;
     }
 
-    record Scheduling(boolean shouldTick, boolean needsScanBudget) { }
+    /** Separate bounded credit for expensive gathering validation shared by all work classes. */
+    default TickResult tickScheduled(
+            MinecraftServer server,
+            ServerLevel level,
+            CopperGolem golem,
+            boolean shouldPruneBindings,
+            int scanBudget,
+            boolean costlyValidationCredit
+    ) {
+        return tickScheduled(server, level, golem, shouldPruneBindings, scanBudget);
+    }
+
+    /** Separate round-robin credit for one extra area target commit. */
+    default TickResult tickScheduled(
+            MinecraftServer server,
+            ServerLevel level,
+            CopperGolem golem,
+            boolean shouldPruneBindings,
+            int scanBudget,
+            boolean costlyValidationCredit,
+            boolean extraTargetCommitCredit
+    ) {
+        return tickScheduled(server, level, golem, shouldPruneBindings, scanBudget, costlyValidationCredit);
+    }
+
+    /** Separate scan grants retain ordinary-work and area-discovery reservations. */
+    default TickResult tickScheduled(
+            MinecraftServer server,
+            ServerLevel level,
+            CopperGolem golem,
+            boolean shouldPruneBindings,
+            int ordinaryScanBudget,
+            int areaScanBudget,
+            boolean costlyValidationCredit,
+            boolean extraTargetCommitCredit
+    ) {
+        return tickScheduled(server, level, golem, shouldPruneBindings,
+                ordinaryScanBudget + areaScanBudget, costlyValidationCredit, extraTargetCommitCredit);
+    }
+
+    record Scheduling(boolean shouldTick, boolean needsScanBudget,
+                      boolean needsOrdinaryScanBudget, boolean needsAreaScanBudget) {
+        public Scheduling(boolean shouldTick, boolean needsScanBudget) {
+            this(shouldTick, needsScanBudget, needsScanBudget, false);
+        }
+    }
     record TickResult(int scanPositionsInspected) {
         public static final TickResult NONE = new TickResult(0);
 

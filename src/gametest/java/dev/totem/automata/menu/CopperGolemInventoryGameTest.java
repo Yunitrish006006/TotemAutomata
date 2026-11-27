@@ -135,7 +135,7 @@ public final class CopperGolemInventoryGameTest {
         Fixture f = fixture(helper);
         f.authority.setFuel(f.golem, new ItemStack(Items.COAL, 63));
         f.player.getInventory().setItem(9, new ItemStack(Items.COAL, 2));
-        f.menu.clicked(18, 0, ContainerInput.QUICK_MOVE, f.player);
+        f.menu.clicked(CopperGolemMenuLayout.GOLEM_SLOT_COUNT, 0, ContainerInput.QUICK_MOVE, f.player);
         check(helper, f.authority.fuel(f.golem).getCount() == 64 && countCoal(f.player) == 1,
                 "Shift merge must conserve 65 coal, including fallback inventory movement");
         helper.succeed();
@@ -169,6 +169,36 @@ public final class CopperGolemInventoryGameTest {
         f.authority.setFuel(f.golem, new ItemStack(Items.COAL, 12));
         f.menu.clicked(0, 0, ContainerInput.QUICK_MOVE, f.player);
         check(helper, f.authority.fuel(f.golem).isEmpty() && countCoal(f.player) == 20, "Full fuel extraction must clear persisted fuel");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void storagePagerExposesEveryEntryWithoutOverlappingPages(GameTestHelper helper) {
+        Fixture f = fixture(helper);
+        for (int page = 0; page < CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_COUNT; page++) {
+            f.menu.setGatheringStoragePage(page);
+            for (int slot = 0; slot < CopperGolemMenuLayout.GATHERING_STORAGE_SLOT_COUNT; slot++) {
+                check(helper, f.menu.slots.get(CopperGolemMenuLayout.gatheringStorageSlotIndex(slot)).isActive(),
+                        "Authorized storage entry " + slot + " was inactive on page " + page);
+            }
+        }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 20)
+    public void storageEntriesAfterFirstPageCanBeRemovedByServerMenu(GameTestHelper helper) {
+        Fixture f = fixture(helper);
+        f.authority.setGatheringStorage(f.golem, List.of(
+                new ItemStack(Items.COAL), new ItemStack(Items.IRON_INGOT), new ItemStack(Items.GOLD_INGOT),
+                new ItemStack(Items.DIAMOND), new ItemStack(Items.EMERALD), new ItemStack(Items.LAPIS_LAZULI),
+                new ItemStack(Items.REDSTONE), new ItemStack(Items.COPPER_INGOT), new ItemStack(Items.RAW_IRON),
+                new ItemStack(Items.RAW_GOLD), new ItemStack(Items.RAW_COPPER), new ItemStack(Items.STICK),
+                new ItemStack(Items.DIRT), new ItemStack(Items.STONE), new ItemStack(Items.OAK_LOG),
+                new ItemStack(Items.WHEAT), new ItemStack(Items.APPLE)));
+        int lastStorageSlot = CopperGolemMenuLayout.gatheringStorageSlotIndex(16);
+        f.menu.clicked(lastStorageSlot, 0, ContainerInput.PICKUP, f.player);
+        check(helper, f.menu.getCarried().is(Items.APPLE),
+                "Server rejected a valid click for a storage entry beyond the first display page");
         helper.succeed();
     }
 

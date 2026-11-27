@@ -186,6 +186,20 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
         menu.setGatheringSlotsVisible("gathering".equals(snapshot.mode()));
     }
 
+    public void acceptObserverAreaJobStatus(java.util.Optional<dev.totem.automata.network.CopperGolemAreaJobStatusPayload> status) {
+        if (!observerReadOnly) throw new IllegalStateException("Not an Observer screen");
+        if (status.isPresent()) lifecycle.session().acceptAreaStatus(status.orElseThrow());
+        else lifecycle.session().controller().clearAreaProgress();
+    }
+
+    public java.util.Optional<dev.totem.automata.network.CopperGolemAreaJobStatusPayload> observerAreaJobStatus() {
+        return lifecycle.session().controller().areaProgress();
+    }
+
+    void acceptAreaJobStatusForVisualTest(dev.totem.automata.network.CopperGolemAreaJobStatusPayload status) {
+        lifecycle.session().controller().applyAreaStatus(status);
+    }
+
     /** Returns current target state for the owner provider; caller must redact it. */
     public java.util.Optional<dev.totem.automata.network.CopperWrenchBindingsPayload> observerCaptureSource() {
         return lifecycle.session().controller().snapshot();
@@ -223,6 +237,28 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
             return true;
         }
         if (snapshot == null) return super.mouseClicked(event, doubleClick);
+        if (event.button() == 0 && ui.tab() == CopperGolemMenuUiState.Tab.BINDINGS
+                && "gathering".equals(snapshot.mode())
+                && isInside(event.x(), event.y(), bounds.x() + 140, bounds.y() + 127, 30, 12)) {
+            if (snapshot.hammerAreaAvailable()) {
+                lifecycle.session().setGatheringStrategy("hammer-area".equals(snapshot.gatheringStrategy())
+                        ? "single-target" : "hammer-area");
+            }
+            return true;
+        }
+        if (event.button() == 0 && ui.tab() == CopperGolemMenuUiState.Tab.BINDINGS
+                && "gathering".equals(snapshot.mode())) {
+            if (isInside(event.x(), event.y(), bounds.x() + 78, bounds.y() + 127, 18, 12)) {
+                menu.setGatheringStoragePage(menu.gatheringStoragePage() - 1);
+                updateMenuSlotLayout(bounds);
+                return true;
+            }
+            if (isInside(event.x(), event.y(), bounds.x() + 116, bounds.y() + 127, 18, 12)) {
+                menu.setGatheringStoragePage(menu.gatheringStoragePage() + 1);
+                updateMenuSlotLayout(bounds);
+                return true;
+            }
+        }
         if (ui.tab() == CopperGolemMenuUiState.Tab.LLM && event.button() == 0) {
             if (isInside(event.x(), event.y(), bounds.x() + 95, bounds.y() + 31, 18, 18)) {
                 lifecycle.session().testApiConnection(apiUrlField.getValue(), apiKeyField.getValue(), modelField.getValue());
@@ -407,6 +443,25 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
             return;
         }
         drawGatheringTab(graphics, bounds, snapshot, mouseX, mouseY);
+        drawGatheringStoragePager(graphics, bounds, mouseX, mouseY);
+    }
+
+    private void drawGatheringStoragePager(GuiGraphicsExtractor graphics,
+                                           CopperGolemMenuPanelLayout.Bounds bounds, int mouseX, int mouseY) {
+        int left = bounds.x() + 78, top = bounds.y() + 127;
+        graphics.fill(left, top, left + 18, top + 12, 0xFF8B8B8B);
+        graphics.fill(left + 38, top, left + 56, top + 12, 0xFF8B8B8B);
+        Component previous = Component.literal("<");
+        Component next = Component.literal(">");
+        Component page = Component.literal((menu.gatheringStoragePage() + 1) + "/"
+                + CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_COUNT);
+        graphics.text(font, previous, left + (18 - font.width(previous)) / 2, top + 1, 0xFFFFFFFF, false);
+        graphics.text(font, next, left + 38 + (18 - font.width(next)) / 2, top + 1, 0xFFFFFFFF, false);
+        graphics.text(font, page, left + 28 - font.width(page) / 2, top + 1, 0xFF404040, false);
+        if (isInside(mouseX, mouseY, left, top, 18, 12)
+                || isInside(mouseX, mouseY, left + 38, top, 18, 12)) {
+            graphics.setTooltipForNextFrame(font, Component.translatable("container.totem_automata.gathering_storage_page"), mouseX, mouseY);
+        }
     }
 
     private void drawBindingTab(GuiGraphicsExtractor graphics, CopperGolemMenuPanelLayout.Bounds bounds,
@@ -426,6 +481,36 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
                                   int mouseX, int mouseY) {
         drawGatheringThoughtBubble(graphics, bounds, snapshot, mouseX, mouseY);
         drawGatheringHome(graphics, bounds, snapshot, mouseX, mouseY);
+        int x = bounds.x() + 140;
+        int y = bounds.y() + 127;
+        boolean selected = "hammer-area".equals(snapshot.gatheringStrategy());
+        graphics.fill(x, y, x + 30, y + 12, snapshot.hammerAreaAvailable() ? 0xFFB8B8B8 : 0xFF9B9B9B);
+        int strategyBorder = selected
+                ? (snapshot.hammerAreaSelectionValid() ? 0xFF287C35 : 0xFFAA3030)
+                : 0xFF555555;
+        graphics.outline(x, y, 30, 12, strategyBorder);
+        Component strategy = Component.translatable("message.totem.copper_wrench.gathering_strategy_"
+                + (selected ? "hammer_area" : "single_target"));
+        Component indicator = Component.literal(selected ? "A" : "1");
+        graphics.text(font, indicator, x + (30 - font.width(indicator)) / 2, y + 2,
+                snapshot.hammerAreaAvailable() ? 0xFF202020 : 0xFF686868, false);
+        if (isInside(mouseX, mouseY, x, y, 30, 12)) {
+            List<Component> tooltip = new ArrayList<>();
+            tooltip.add(strategy);
+            tooltip.add(Component.translatable(snapshot.hammerAreaAvailable()
+                    ? "message.totem.copper_wrench.gathering_strategy_hint"
+                    : "message.totem.copper_wrench.gathering_strategy_unavailable"));
+            if (selected) tooltip.add(Component.translatable(snapshot.hammerAreaSelectionValid()
+                    ? "message.totem.copper_wrench.gathering_selection_valid"
+                    : "message.totem.copper_wrench.gathering_selection_invalid"));
+            tooltip.add(Component.translatable("message.totem.copper_wrench.gathering_storage_total",
+                    snapshot.gatheringCarriedCount(), snapshot.gatheringCapacity()));
+            if (snapshot.activity().startsWith("blocked_")) {
+                tooltip.add(Component.translatable("message.totem.copper_wrench.gathering_blocking_reason",
+                        Component.translatable("message.totem.copper_wrench.activity_" + snapshot.activity())));
+            }
+            graphics.setComponentTooltipForNextFrame(font, tooltip, mouseX, mouseY);
+        }
         renderFuelRemaining(graphics, bounds, snapshot, false, mouseX, mouseY);
     }
 
@@ -673,6 +758,43 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
                                             int mouseX, int mouseY) {
         int x = bounds.x();
         int y = bounds.y();
+        var areaProgress = lifecycle.session().controller().areaProgress()
+                .filter(status -> status.active() && "hammer-area".equals(snapshot.gatheringStrategy()));
+        if (areaProgress.isPresent()) {
+            var status = areaProgress.orElseThrow();
+            int bubbleX = x + 33, bubbleY = y + 24;
+            graphics.fill(bubbleX, bubbleY, bubbleX + 54, bubbleY + 28, 0xFFFFFFFF);
+            graphics.outline(bubbleX, bubbleY, 54, 28, 0xFF555555);
+            Component phase = Component.translatable("message.totem.copper_wrench.area_job_phase_short_" + status.phase());
+            Component counts = Component.translatable("message.totem.copper_wrench.area_job_done_short",
+                    status.completedTargetCount(), status.admittedTargetCount());
+            graphics.text(font, Component.literal(trimToWidth(phase.getString(), 48)), bubbleX + 3,
+                    bubbleY + 4, 0xFF404040, false);
+            graphics.text(font, Component.literal(trimToWidth(counts.getString(), 48)), bubbleX + 3,
+                    bubbleY + 15, 0xFF555555, false);
+            if (isInside(mouseX, mouseY, bubbleX, bubbleY, 54, 28)) {
+                List<Component> details = new ArrayList<>();
+                details.add(Component.translatable("message.totem.copper_wrench.area_job_phase_" + status.phase()));
+                details.add(Component.translatable("message.totem.copper_wrench.area_job_progress",
+                        status.completedTargetCount(), status.admittedTargetCount(), status.scannedPositions(),
+                        status.selectionPositions()));
+                details.add(Component.translatable(snapshot.hammerAreaSelectionValid()
+                        ? "message.totem.copper_wrench.gathering_selection_valid"
+                        : "message.totem.copper_wrench.gathering_selection_invalid"));
+                details.add(Component.translatable("message.totem.copper_wrench.gathering_storage_total",
+                        snapshot.gatheringCarriedCount(), snapshot.gatheringCapacity()));
+                if (snapshot.activity().startsWith("blocked_")) {
+                    details.add(Component.translatable("message.totem.copper_wrench.gathering_blocking_reason",
+                            Component.translatable("message.totem.copper_wrench.activity_" + snapshot.activity())));
+                }
+                if (!status.targetDimension().isBlank()) {
+                    details.add(Component.translatable("message.totem.copper_wrench.area_job_target",
+                            status.targetX(), status.targetY(), status.targetZ()));
+                }
+                graphics.setComponentTooltipForNextFrame(font, details, mouseX, mouseY);
+            }
+            return;
+        }
         List<GatheringTarget> targets = gatheringAcceptedTargets(snapshot);
         if (targetBlocksVisible && !targets.isEmpty()) {
             graphics.fill(x + 33, y + 24, x + 87, y + 52, 0xFFFFFFFF);
@@ -1153,6 +1275,18 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
         setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_FUEL), 119, 71);
         setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_GATHERING_TOOL), 96, 42);
         setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_GATHERING_STORAGE), 119, 42);
+        int storageStart = CopperGolemMenuLayout.SLOT_GATHERING_STORAGE_START;
+        for (int storage = 0; storage < CopperGolemMenuLayout.GATHERING_STORAGE_SLOT_COUNT; storage++) {
+            int slotIndex = storageStart + storage;
+            if (slotIndex >= menu.slots.size()) break;
+            if (storage / CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_SIZE == menu.gatheringStoragePage()) {
+                int visibleIndex = storage % CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_SIZE;
+                setSlotPosition(menu.slots.get(slotIndex), CopperGolemMenuLayout.gatheringStorageX(visibleIndex),
+                        CopperGolemMenuLayout.gatheringStorageY(visibleIndex));
+            } else {
+                setSlotPosition(menu.slots.get(slotIndex), -1000, -1000);
+            }
+        }
         int index = CopperGolemMenuLayout.GOLEM_SLOT_COUNT;
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9 && index < menu.slots.size(); column++) {

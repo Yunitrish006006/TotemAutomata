@@ -1,6 +1,7 @@
 package dev.totem.automata;
 
 import dev.totem.automata.bootstrap.AutomataServerCutoverComposition;
+import dev.totem.automata.copper.AutomataServerConfig;
 import dev.totem.automata.manual.AutomataManual;
 import net.fabricmc.api.ModInitializer;
 import org.slf4j.Logger;
@@ -12,6 +13,7 @@ public final class TotemAutomata implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        AutomataServerConfig.load();
         AutomataManual.register();
         AutomataServerCutoverComposition.activate();
         LOGGER.info("TotemAutomata cutover authority activated without Cognition dependency");

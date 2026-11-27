@@ -6,6 +6,8 @@ import net.minecraft.server.level.ServerPlayer;
 public interface CopperGolemPayloadHandler {
     void setMode(ServerPlayer player, CopperGolemModePayload payload);
 
+    default void setGatheringStrategy(ServerPlayer player, SetCopperGolemGatheringStrategyPayload payload) { }
+
     void setOperation(ServerPlayer player, CopperGolemOperationPayload payload);
 
     void updateGatheringTarget(ServerPlayer player, CopperGolemGatheringTargetPayload payload);

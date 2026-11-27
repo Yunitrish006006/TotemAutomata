@@ -47,6 +47,15 @@ public final class CopperGolemStateMutation {
         CopperGolemData.bumpRevision(tag);
     }
 
+    public static boolean setGatheringStrategy(CompoundTag tag, GatheringStrategy strategy) {
+        GatheringStrategy current = CopperGolemData.gatheringStrategy(tag);
+        if (current == strategy) return false;
+        tag.putString(CopperGolemData.TAG_GATHERING_STRATEGY, strategy.id());
+        GatheringRuntimeState.resetSearch(tag, true);
+        CopperGolemData.bumpRevision(tag);
+        return true;
+    }
+
     public static void configureGolemLlm(CompoundTag tag, String apiUrl, String apiKey, String model) {
         GolemLlmState.write(tag, new GolemLlmState.Config(apiUrl, apiKey, model));
         clearSortingBlocked(tag);

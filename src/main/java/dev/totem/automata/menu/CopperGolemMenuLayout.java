@@ -7,7 +7,9 @@ public final class CopperGolemMenuLayout {
     public static final int SLOT_GATHERING_STORAGE_START = 2;
     /** Compatibility alias for client code that refers to the first carried-item slot. */
     public static final int SLOT_GATHERING_STORAGE = SLOT_GATHERING_STORAGE_START;
-    public static final int GATHERING_STORAGE_SLOT_COUNT = 16;
+    public static final int GATHERING_STORAGE_SLOT_COUNT = 64;
+    public static final int GATHERING_STORAGE_PAGE_SIZE = 16;
+    public static final int GATHERING_STORAGE_PAGE_COUNT = GATHERING_STORAGE_SLOT_COUNT / GATHERING_STORAGE_PAGE_SIZE;
     public static final int GOLEM_SLOT_COUNT = SLOT_GATHERING_STORAGE_START + GATHERING_STORAGE_SLOT_COUNT;
 
     public static final int FUEL_SLOT_X = 150, FUEL_SLOT_Y = 26;
@@ -33,11 +35,11 @@ public final class CopperGolemMenuLayout {
     }
 
     public static int gatheringStorageX(int storageIndex) {
-        return STORAGE_X[storageIndex];
+        return STORAGE_X[storageIndex % GATHERING_STORAGE_PAGE_SIZE];
     }
 
     public static int gatheringStorageY(int storageIndex) {
-        return STORAGE_Y[storageIndex];
+        return STORAGE_Y[storageIndex % GATHERING_STORAGE_PAGE_SIZE];
     }
 
     private CopperGolemMenuLayout() { }

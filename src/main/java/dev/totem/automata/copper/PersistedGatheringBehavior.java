@@ -8,6 +8,7 @@ import net.minecraft.world.entity.animal.golem.CopperGolem;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.List;
+import java.util.Optional;
 
 /** Module-owned gathering behavior shell. */
 public final class PersistedGatheringBehavior implements CopperGolemBehavior {
@@ -26,6 +27,12 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
     }
     @Override public TickResult tickScheduled(MinecraftServer server, ServerLevel level, CopperGolem golem,
                                               boolean shouldPruneBindings, int scanBudget) {
+        return tickScheduled(server, level, golem, shouldPruneBindings, scanBudget, true);
+    }
+
+    public TickResult tickScheduled(MinecraftServer server, ServerLevel level, CopperGolem golem,
+                                    boolean shouldPruneBindings, int scanBudget,
+                                    boolean allowExpensiveCandidateValidation) {
         CompoundTag tag = CopperGolemData.readEntityTag(golem);
         if (CopperGolemData.migrate(tag)) CopperGolemData.writeEntityTag(golem, tag);
         var bounds = GatheringConfiguration.scanBounds(tag, level.dimension());
@@ -46,6 +53,7 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
         if (currentTarget.isPresent()) {
             BlockPos target = currentTarget.orElseThrow();
             if (!world.isCheaplyValidTarget(golem, level, tag, bounds.get(), target)) {
+                if (GatheringRuntimeState.isAreaJobTarget(tag)) world.areaTargetFinished(golem, target, false);
                 GatheringRuntimeState.clearTarget(tag);
                 GatheringBreakProgress.clear(tag);
                 CopperGolemData.writeEntityTag(golem, tag);
@@ -67,7 +75,8 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
                 level.getGameTime(),
                 scanBudget,
                 pos -> world.isCheaplyValidTarget(golem, level, tag, bounds.get(), pos),
-                pos -> world.isValidTarget(golem, level, tag, pos)
+                pos -> world.isValidTarget(golem, level, tag, pos),
+                allowExpensiveCandidateValidation
         );
         if (!tag.equals(beforeScan)) CopperGolemData.writeEntityTag(golem, tag);
         GatheringRuntimeState.target(tag).ifPresentOrElse(pos -> {
@@ -79,7 +88,12 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
     }
 
     private void block(CopperGolem golem, CompoundTag tag, CopperGolemActivity activity) {
-        if (!GatheringRuntimeState.setActivity(tag, activity)) return;
+        boolean canceledAreaTarget = GatheringRuntimeState.isAreaJobTarget(tag);
+        if (canceledAreaTarget) {
+            GatheringRuntimeState.clearTarget(tag);
+            GatheringBreakProgress.clear(tag);
+        }
+        if (!GatheringRuntimeState.setActivity(tag, activity) && !canceledAreaTarget) return;
         CopperGolemData.writeEntityTag(golem, tag);
         world.stop(golem);
         GatheringNavigation.forget(golem);
@@ -87,12 +101,38 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
     }
 
     public void stop(CopperGolem golem, CompoundTag tag) {
+        if (GatheringRuntimeState.isAreaJobTarget(tag)) {
+            GatheringRuntimeState.clearTarget(tag);
+            GatheringBreakProgress.clear(tag);
+        }
         world.stop(golem);
         GatheringNavigation.forget(golem);
         GatheringRuntimeState.setActivity(tag, CopperGolemActivity.STOPPED);
         CopperGolemData.writeEntityTag(golem, tag);
         CopperGolemLifecycle.clearGatheringDisplayedItem(golem);
     }
+
+    public int scanAreaJob(CopperGolem golem, ServerLevel level, CompoundTag tag, int budget) {
+        if (budget <= 0) return 0;
+        var bounds = GatheringConfiguration.scanBounds(tag, level.dimension());
+        if (bounds.isEmpty()) return 0;
+        return world.scanAreaJob(golem, level, tag, bounds.get(), budget);
+    }
+
+    public boolean isValidAreaCandidate(CopperGolem golem, ServerLevel level,
+                                        CompoundTag tag, BlockPos pos) {
+        return world.isAreaCandidateEligible(golem, level, tag, pos);
+    }
+
+    public Optional<List<ItemStack>> resolveAreaCandidateDrops(CopperGolem golem, ServerLevel level,
+                                                                CompoundTag tag, BlockPos pos) {
+        return world.resolveAreaCandidateDrops(golem, level, tag, pos);
+    }
+
+    public boolean isAreaEfficiencyPriority(ServerLevel level, BlockPos pos) {
+        return world.isEfficiencyPriority(level, pos);
+    }
+
     public interface WorldOperations {
         boolean hasHome(CopperGolem golem, ServerLevel level, CompoundTag tag);
         boolean hasFuel(CopperGolem golem, ServerLevel level, CompoundTag tag);
@@ -100,8 +140,20 @@ public final class PersistedGatheringBehavior implements CopperGolemBehavior {
         boolean isCheaplyValidTarget(CopperGolem golem, ServerLevel level, CompoundTag tag,
                                      GatheringScanCursor.Bounds bounds, BlockPos pos);
         boolean isValidTarget(CopperGolem golem, ServerLevel level, CompoundTag tag, BlockPos pos);
+        default boolean isAreaCandidateEligible(CopperGolem golem, ServerLevel level,
+                                                CompoundTag tag, BlockPos pos) {
+            return isValidTarget(golem, level, tag, pos);
+        }
+        default Optional<List<ItemStack>> resolveAreaCandidateDrops(CopperGolem golem, ServerLevel level,
+                                                                     CompoundTag tag, BlockPos pos) {
+            return Optional.empty();
+        }
+        default void areaTargetFinished(CopperGolem golem, BlockPos pos, boolean committed) { }
+        default boolean isEfficiencyPriority(ServerLevel level, BlockPos pos) { return false; }
         void deposit(CopperGolem golem, ServerLevel level, List<ItemStack> storage);
         void stop(CopperGolem golem);
         void tickTarget(CopperGolem golem, ServerLevel level, CompoundTag tag, BlockPos target);
+        default int scanAreaJob(CopperGolem golem, ServerLevel level, CompoundTag tag,
+                                GatheringScanCursor.Bounds bounds, int budget) { return 0; }
     }
 }

@@ -20,7 +20,7 @@ public final class CopperGolemMenu extends AbstractContainerMenu {
     private static final int INVENTORY_START = CopperGolemMenuLayout.GOLEM_SLOT_COUNT;
     private static final int INVENTORY_END = INVENTORY_START + 27, HOTBAR_START = INVENTORY_END, HOTBAR_END = HOTBAR_START + 9;
     private final Inventory inventory; private final UUID golemId; private final CopperGolem golem; private final ServerLevel level;
-    private final CopperGolemMenuAuthority authority; private boolean gatheringVisible;
+    private final CopperGolemMenuAuthority authority; private boolean gatheringVisible; private int gatheringStoragePage;
 
     public CopperGolemMenu(MenuType<?> type, int id, Inventory inventory, CopperGolemMenuOpenData data) {
         this(type, id, inventory, null, data.golemId(), null, new SimpleContainer(CopperGolemMenuLayout.GOLEM_SLOT_COUNT), null);
@@ -46,6 +46,10 @@ public final class CopperGolemMenu extends AbstractContainerMenu {
         return authority != null ? authority.isGatheringTool(stack) : GatheringToolPolicy.accepts(stack);
     }
     public void setGatheringSlotsVisible(boolean visible) { gatheringVisible = visible; }
+    public int gatheringStoragePage() { return gatheringStoragePage; }
+    public void setGatheringStoragePage(int page) {
+        gatheringStoragePage = Math.max(0, Math.min(CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_COUNT - 1, page));
+    }
     @Override public boolean stillValid(Player player) { return golem == null || authority.canUse(player, golem); }
     @Override public ItemStack quickMoveStack(Player player, int index) {
         if (index < 0 || index >= slots.size()) return ItemStack.EMPTY;
@@ -90,6 +94,7 @@ public final class CopperGolemMenu extends AbstractContainerMenu {
         StorageSlot(Container c,int s,int x,int y){super(c,s,x,y);}
         @Override public boolean mayPlace(ItemStack stack){return false;}
         @Override public boolean mayPickup(Player p){return editable();}
+        /** Display paging is client-local; server-authorized storage slots stay active on every page. */
         @Override public boolean isActive(){return visible();}
     }
 }

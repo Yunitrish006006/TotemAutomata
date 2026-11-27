@@ -12,22 +12,40 @@ import java.util.UUID;
 /** Clientbound Copper Golem path and gathering-area visualization snapshot. */
 public record CopperGolemVisualizationPayload(
         UUID golemId, boolean valid, String dimension, double golemX, double golemY, double golemZ,
-        String mode, String activity, PosEntry source, AreaEntry gatheringArea, PosEntry gatheringTarget,
+        String mode, String activity, PosEntry source, AreaEntry gatheringArea, AreaEntry hammerSelectionArea,
+        AreaEntry effectiveGatheringArea, PosEntry gatheringTarget,
         List<PosEntry> destinations) implements CustomPacketPayload {
     public static final Type<CopperGolemVisualizationPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath("totem", "copper_golem_visualization"));
     private static final int MAX_POS_ENTRIES = 128;
     public record PosEntry(String dimension, int x, int y, int z, boolean available) { }
     public record AreaEntry(String dimension, boolean hasCornerA, int cornerAX, int cornerAY, int cornerAZ,
-                            boolean hasCornerB, int cornerBX, int cornerBY, int cornerBZ) { }
+                            boolean hasCornerB, int cornerBX, int cornerBY, int cornerBZ) {
+        /** Returns the complete, same-dimension intersection, or {@code null} when it is empty or incomplete. */
+        public static AreaEntry intersection(AreaEntry first, AreaEntry second) {
+            if (first == null || second == null || !first.hasCornerA() || !first.hasCornerB()
+                    || !second.hasCornerA() || !second.hasCornerB()
+                    || !first.dimension().equals(second.dimension())) return null;
+            int minX = Math.max(Math.min(first.cornerAX(), first.cornerBX()), Math.min(second.cornerAX(), second.cornerBX()));
+            int minY = Math.max(Math.min(first.cornerAY(), first.cornerBY()), Math.min(second.cornerAY(), second.cornerBY()));
+            int minZ = Math.max(Math.min(first.cornerAZ(), first.cornerBZ()), Math.min(second.cornerAZ(), second.cornerBZ()));
+            int maxX = Math.min(Math.max(first.cornerAX(), first.cornerBX()), Math.max(second.cornerAX(), second.cornerBX()));
+            int maxY = Math.min(Math.max(first.cornerAY(), first.cornerBY()), Math.max(second.cornerAY(), second.cornerBY()));
+            int maxZ = Math.min(Math.max(first.cornerAZ(), first.cornerBZ()), Math.max(second.cornerAZ(), second.cornerBZ()));
+            if (minX > maxX || minY > maxY || minZ > maxZ) return null;
+            return new AreaEntry(first.dimension(), true, minX, minY, minZ, true, maxX, maxY, maxZ);
+        }
+    }
     public static final StreamCodec<FriendlyByteBuf, CopperGolemVisualizationPayload> CODEC = StreamCodec.of(
             (buf, p) -> { buf.writeUUID(p.golemId()); buf.writeBoolean(p.valid()); buf.writeUtf(p.dimension(), 128);
                 buf.writeDouble(p.golemX()); buf.writeDouble(p.golemY()); buf.writeDouble(p.golemZ());
                 buf.writeUtf(p.mode(), 32); buf.writeUtf(p.activity(), 64); writeOptionalPos(buf, p.source());
-                writeOptionalArea(buf, p.gatheringArea()); writeOptionalPos(buf, p.gatheringTarget()); writePosList(buf, p.destinations()); },
+                writeOptionalArea(buf, p.gatheringArea()); writeOptionalArea(buf, p.hammerSelectionArea());
+                writeOptionalArea(buf, p.effectiveGatheringArea()); writeOptionalPos(buf, p.gatheringTarget()); writePosList(buf, p.destinations()); },
             buf -> new CopperGolemVisualizationPayload(buf.readUUID(), buf.readBoolean(), buf.readUtf(128),
                     buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readUtf(32), buf.readUtf(64),
-                    readOptionalPos(buf), readOptionalArea(buf), readOptionalPos(buf), readPosList(buf)));
+                    readOptionalPos(buf), readOptionalArea(buf), readOptionalArea(buf), readOptionalArea(buf),
+                    readOptionalPos(buf), readPosList(buf)));
     private static void writeOptionalPos(FriendlyByteBuf b, PosEntry e) { b.writeBoolean(e != null); if (e != null) writePos(b, e); }
     private static PosEntry readOptionalPos(FriendlyByteBuf b) { return b.readBoolean() ? readPos(b) : null; }
     private static void writeOptionalArea(FriendlyByteBuf b, AreaEntry a) {

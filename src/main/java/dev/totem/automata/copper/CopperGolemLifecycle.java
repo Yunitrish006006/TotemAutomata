@@ -15,7 +15,6 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class CopperGolemLifecycle {
     private static final String GATHERING_TOOL = "totem_automata_gathering_tool_stack";
-    private static final String GATHERING_STORAGE = "totem_automata_gathering_storage_stack";
 
     private CopperGolemLifecycle() {
     }
@@ -56,10 +55,7 @@ public final class CopperGolemLifecycle {
         CompoundTag tag = CopperGolemData.readEntityTag(golem);
         ItemStack fuel = CopperGolemFuelService.readFuelStack(tag, level);
         ItemStack tool = CopperGolemData.readItemStack(tag, GATHERING_TOOL, level.registryAccess());
-        ItemStack storage = CopperGolemData.readItemStack(tag, GATHERING_STORAGE, level.registryAccess());
-        if (storage.getCount() > GatheringStorage.MAX_STACK_SIZE) {
-            storage = storage.copyWithCount(GatheringStorage.MAX_STACK_SIZE);
-        }
+        var storage = GatheringStorage.read(tag, level.registryAccess());
         if (fuel.isEmpty() && tool.isEmpty() && storage.isEmpty()) {
             return;
         }
@@ -70,13 +66,13 @@ public final class CopperGolemLifecycle {
         CopperGolemData.bumpRevision(tag);
         CopperGolemData.writeItemStack(tag, GATHERING_TOOL, ItemStack.EMPTY, level.registryAccess());
         GatheringRuntimeState.resetSearch(tag, true);
-        CopperGolemData.writeItemStack(tag, GATHERING_STORAGE, ItemStack.EMPTY, level.registryAccess());
+        GatheringStorage.write(tag, java.util.List.of(), level.registryAccess());
         GatheringRuntimeState.resetSearch(tag, false);
         CopperGolemData.writeEntityTag(golem, tag);
 
         drop(level, golem, fuel);
         drop(level, golem, tool);
-        drop(level, golem, storage);
+        for (ItemStack stack : storage) drop(level, golem, stack);
     }
 
     private static void drop(ServerLevel level, CopperGolem golem, ItemStack stack) {

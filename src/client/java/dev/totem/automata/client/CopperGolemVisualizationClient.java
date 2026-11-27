@@ -31,6 +31,16 @@ public final class CopperGolemVisualizationClient {
             1.5F,
             WorldOutlineOcclusion.DEPTH_TESTED
     );
+    private static final WorldOutlineStyle HAMMER_SELECTION_STYLE = new WorldOutlineStyle(
+            0xFFFFB74D,
+            1.5F,
+            WorldOutlineOcclusion.DEPTH_TESTED
+    );
+    private static final WorldOutlineStyle EFFECTIVE_GATHERING_AREA_STYLE = new WorldOutlineStyle(
+            0xFF66BB6A,
+            2.0F,
+            WorldOutlineOcclusion.DEPTH_TESTED
+    );
     private static final WorldOutlineStyle SOURCE_CONTAINER_STYLE = new WorldOutlineStyle(
             0xFFFFB74D,
             CONTAINER_LINK_WIDTH,
@@ -123,7 +133,12 @@ public final class CopperGolemVisualizationClient {
         );
         addContainerLinks(center, payload.source(), payload.destinations(), payload.mode(), dimension);
         if ("gathering".equals(payload.mode())) {
-            addGatheringAreaOutline(payload.gatheringArea(), dimension);
+            if (payload.hammerSelectionArea() != null) {
+                addAreaOutline(payload.hammerSelectionArea(), dimension, HAMMER_SELECTION_STYLE);
+                addAreaOutline(payload.effectiveGatheringArea(), dimension, EFFECTIVE_GATHERING_AREA_STYLE);
+            } else {
+                addGatheringAreaOutline(payload.gatheringArea(), dimension);
+            }
         }
     }
 
@@ -163,25 +178,32 @@ public final class CopperGolemVisualizationClient {
     static void addGatheringAreaOutline(
             CopperGolemVisualizationPayload.AreaEntry area,
             String dimension) {
+        addAreaOutline(area, dimension, GATHERING_AREA_STYLE);
+    }
+
+    private static void addAreaOutline(
+            CopperGolemVisualizationPayload.AreaEntry area,
+            String dimension,
+            WorldOutlineStyle style) {
         if (area == null || !dimension.equals(area.dimension())) return;
         if (area.hasCornerA() && area.hasCornerB()) {
             AABB bounds = AABB.encapsulatingFullBlocks(
                     new BlockPos(area.cornerAX(), area.cornerAY(), area.cornerAZ()),
                     new BlockPos(area.cornerBX(), area.cornerBY(), area.cornerBZ())
             ).inflate(0.002D);
-            TotemWorldOutlines.cuboid(bounds, GATHERING_AREA_STYLE);
+            TotemWorldOutlines.cuboid(bounds, style);
             return;
         }
         if (area.hasCornerA()) {
             TotemWorldOutlines.block(
                     new BlockPos(area.cornerAX(), area.cornerAY(), area.cornerAZ()),
-                    GATHERING_AREA_STYLE
+                    style
             );
         }
         if (area.hasCornerB()) {
             TotemWorldOutlines.block(
                     new BlockPos(area.cornerBX(), area.cornerBY(), area.cornerBZ()),
-                    GATHERING_AREA_STYLE
+                    style
             );
         }
     }

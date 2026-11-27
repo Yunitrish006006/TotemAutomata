@@ -1,6 +1,7 @@
 package dev.totem.automata.client;
 
 import dev.totem.automata.network.CopperWrenchBindingsPayload;
+import dev.totem.automata.network.CopperGolemAreaJobStatusPayload;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -12,6 +13,25 @@ class CopperGolemMenuClientControllerTest {
     private static CopperWrenchBindingsPayload snapshot() {
         var binding = new CopperWrenchBindingsPayload.BindingEntry("minecraft:overworld", 1, 2, 3, "minecraft:chest", "minecraft:chest", true, true, false, "", 0, 0, List.of(), List.of(), List.of(), List.of());
         return new CopperWrenchBindingsPayload(UUID.randomUUID(), 7, false, "sorting", "stopped", "minecraft:coal", 1, 1600, false, "minecraft:air", 0, 0, 0, "minecraft:air", 0, "", "", "", 0, null, null, List.of(), false, "", 0, 0, List.of(), List.of(), List.of(), List.of(), List.of(binding));
+    }
+
+    @Test
+    void appliesOnlyMonotonicAreaJobProgressForItsGolem() {
+        CopperGolemMenuClientController controller = new CopperGolemMenuClientController();
+        CopperWrenchBindingsPayload snapshot = snapshot();
+        controller.apply(snapshot);
+        var progress = new CopperGolemAreaJobStatusPayload(snapshot.golemId(), 4, true, "scanning",
+                32, 100, 2, 0, 0, 0, 0, "", 0, 0, 0);
+        controller.applyAreaStatus(progress);
+        controller.applyAreaStatus(new CopperGolemAreaJobStatusPayload(snapshot.golemId(), 3, true, "scanning",
+                16, 100, 1, 0, 0, 0, 0, "", 0, 0, 0));
+        controller.applyAreaStatus(new CopperGolemAreaJobStatusPayload(java.util.UUID.randomUUID(), 5, true, "scanning",
+                48, 100, 3, 0, 0, 0, 0, "", 0, 0, 0));
+
+        assertEquals(progress, controller.areaProgress().orElseThrow());
+        controller.applyAreaStatus(new CopperGolemAreaJobStatusPayload(snapshot.golemId(), 5, false, "idle",
+                0, 0, 0, 0, 0, 0, 0, "", 0, 0, 0));
+        assertFalse(controller.areaProgress().orElseThrow().active());
     }
 
     @Test void appliesOptimisticBindingEditAndReturnsLegacyCommandValues() {

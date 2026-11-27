@@ -22,10 +22,11 @@ import java.util.Optional;
 
 /** Persisted Copper Golem schema shared by sorting, gathering and restart recovery. */
 public final class CopperGolemData {
-    public static final int DATA_VERSION = 3;
+    public static final int DATA_VERSION = 4;
     public static final String TAG_DATA_VERSION = "totem_automata_data_version";
     public static final String TAG_REVISION = "totem_automata_revision";
     public static final String TAG_MODE = "totem_automata_mode";
+    public static final String TAG_GATHERING_STRATEGY = "totem_automata_gathering_strategy";
     public static final String TAG_TRANSPORT_ENABLED = "totem_automata_transport_enabled";
     public static final String TAG_ACTIVITY = "totem_automata_activity";
     public static final String TAG_FUEL_STACK = "totem_automata_fuel_stack";
@@ -123,6 +124,10 @@ public final class CopperGolemData {
             tag.putString(TAG_MODE, CopperGolemMode.SORTING.id());
             changed = true;
         }
+        if (!tag.contains(TAG_GATHERING_STRATEGY)) {
+            tag.putString(TAG_GATHERING_STRATEGY, GatheringStrategy.SINGLE_TARGET.id());
+            changed = true;
+        }
         if (!tag.contains(TAG_REVISION)) {
             tag.putInt(TAG_REVISION, 0);
             changed = true;
@@ -137,6 +142,10 @@ public final class CopperGolemData {
 
     public static CopperGolemMode mode(CompoundTag tag) {
         return CopperGolemMode.fromId(tag.getStringOr(TAG_MODE, CopperGolemMode.SORTING.id()));
+    }
+
+    public static GatheringStrategy gatheringStrategy(CompoundTag tag) {
+        return GatheringStrategy.fromId(tag.getStringOr(TAG_GATHERING_STRATEGY, GatheringStrategy.SINGLE_TARGET.id()));
     }
 
     public static CopperGolemActivity activity(CompoundTag tag) {

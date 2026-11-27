@@ -1,6 +1,7 @@
 package dev.totem.automata.client;
 
 import dev.totem.automata.network.CopperWrenchBindingsPayload;
+import dev.totem.automata.network.CopperGolemAreaJobStatusPayload;
 import dev.totem.automata.network.CopperGolemGatheringTargetPayload;
 
 import java.util.ArrayList;
@@ -17,9 +18,21 @@ import java.util.Optional;
  */
 public final class CopperGolemMenuClientController {
     private CopperWrenchBindingsPayload snapshot;
+    private CopperGolemAreaJobStatusPayload areaProgress;
 
-    public void apply(CopperWrenchBindingsPayload payload) { this.snapshot = Objects.requireNonNull(payload, "payload"); }
+    public void apply(CopperWrenchBindingsPayload payload) {
+        this.snapshot = Objects.requireNonNull(payload, "payload");
+        if (areaProgress != null && !areaProgress.golemId().equals(payload.golemId())) areaProgress = null;
+        if (areaProgress != null && !areaProgress.active()) areaProgress = null;
+    }
     public Optional<CopperWrenchBindingsPayload> snapshot() { return Optional.ofNullable(snapshot); }
+    public void applyAreaStatus(CopperGolemAreaJobStatusPayload status) {
+        if (snapshot != null && !snapshot.golemId().equals(status.golemId())) return;
+        if (areaProgress != null && status.sequence() <= areaProgress.sequence()) return;
+        areaProgress = status;
+    }
+    public Optional<CopperGolemAreaJobStatusPayload> areaProgress() { return Optional.ofNullable(areaProgress); }
+    public void clearAreaProgress() { areaProgress = null; }
 
     public Optional<OperationCommand> toggleOperation() {
         if (snapshot == null) return Optional.empty();
@@ -96,7 +109,8 @@ public final class CopperGolemMenuClientController {
                 p.gatheringStorageItemId(), p.gatheringStorageCount(), apiUrl, apiKey, model, p.llmActiveCount(), p.sourceContainer(),
                 p.gatheringArea(), p.gatheringManualTargets(), gatheringLlmEnabled, gatheringLlmPrompt, p.gatheringLlmCachedBlockIds(),
                 p.gatheringLlmCachedTags(), p.gatheringLlmAllowedBlockIds(), p.gatheringLlmDeniedBlockIds(), p.gatheringLlmAllowedTags(),
-                p.gatheringLlmDeniedTags(), List.copyOf(bindings));
+                p.gatheringLlmDeniedTags(), List.copyOf(bindings), p.gatheringStrategy(), p.hammerAreaAvailable(),
+                p.gatheringCarriedCount(), p.gatheringCapacity(), p.hammerAreaSelectionValid());
     }
 
     public record OperationCommand(java.util.UUID golemId, boolean running, int revision) { }

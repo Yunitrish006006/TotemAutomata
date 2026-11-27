@@ -9,7 +9,8 @@
   ],
   "entrypoints": {
     "main": [
-      "dev.totem.automata.gametest.AutomataRestartProbe"
+      "dev.totem.automata.gametest.AutomataRestartProbe",
+      "dev.totem.automata.copper.CopperGolemHammerAreaBenchmark"
     ],
     "fabric-gametest": [
       "dev.totem.automata.menu.CopperGolemInventoryGameTest",

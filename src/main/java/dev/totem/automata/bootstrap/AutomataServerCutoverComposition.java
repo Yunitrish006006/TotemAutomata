@@ -3,6 +3,7 @@ package dev.totem.automata.bootstrap;
 import dev.totem.automata.advancement.AutomataCriteria;
 import dev.totem.automata.copper.CopperGolemController;
 import dev.totem.automata.copper.CopperGolemLifecycleRegistration;
+import dev.totem.automata.copper.GolemAreaJobManager;
 import dev.totem.automata.copper.CopperWrenchCallbackRegistration;
 import dev.totem.automata.copper.PersistedCopperGolemRuntime;
 import dev.totem.automata.copper.PersistedCopperWrenchInteractionAuthority;
@@ -32,12 +33,15 @@ public final class AutomataServerCutoverComposition {
         AutomataRegistries.registerCreativeTabEntry();
 
         PersistedCopperGolemSnapshotSender snapshots = new PersistedCopperGolemSnapshotSender();
+        GolemAreaJobManager areaJobs = new GolemAreaJobManager();
         CopperGolemPayloadRegistration.registerClientboundTypes();
-        CopperGolemPayloadRegistration.register(new PersistedCopperGolemPayloadHandler(snapshots));
+        CopperGolemPayloadRegistration.register(new PersistedCopperGolemPayloadHandler(snapshots, areaJobs::cancel));
         CopperWrenchCallbackRegistration.register(new PersistedCopperWrenchInteractionAuthority(
                 new PersistedCopperGolemMenuOpener(snapshots),
                 AutomataCriteria.FIRST_COPPER_GOLEM_BINDING::trigger));
-        CopperGolemLifecycleRegistration.register(new CopperGolemController(), new PersistedCopperGolemRuntime());
+        CopperGolemLifecycleRegistration.register(
+                new CopperGolemController(areaJobs),
+                new PersistedCopperGolemRuntime(areaJobs));
         activated = true;
     }
 }

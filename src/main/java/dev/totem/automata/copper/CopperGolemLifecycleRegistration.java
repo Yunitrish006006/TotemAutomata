@@ -61,4 +61,8 @@ public final class CopperGolemLifecycleRegistration {
     static boolean isTrackedForTesting(UUID golemId) {
         return registeredController != null && registeredController.isTracked(golemId);
     }
+
+    static void untrackForTesting(CopperGolem golem) {
+        if (registeredController != null) registeredController.untrack(golem);
+    }
 }

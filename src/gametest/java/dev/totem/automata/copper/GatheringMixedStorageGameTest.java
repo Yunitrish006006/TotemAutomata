@@ -59,6 +59,29 @@ public final class GatheringMixedStorageGameTest {
         helper.succeed();
     }
 
+    @GameTest(maxTicks = 20)
+    public void storageEncodingSupportsMoreThanSixteenKinds(GameTestHelper helper) {
+        var level = helper.getLevel();
+        CompoundTag tag = new CompoundTag();
+        List<ItemStack> carried = List.of(
+                new ItemStack(Items.COBBLESTONE), new ItemStack(Items.COAL),
+                new ItemStack(Items.RAW_IRON), new ItemStack(Items.RAW_COPPER),
+                new ItemStack(Items.FLINT), new ItemStack(Items.CRAFTING_TABLE),
+                new ItemStack(Items.STICK), new ItemStack(Items.DIAMOND),
+                new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.EMERALD),
+                new ItemStack(Items.LAPIS_LAZULI), new ItemStack(Items.REDSTONE),
+                new ItemStack(Items.QUARTZ), new ItemStack(Items.AMETHYST_SHARD),
+                new ItemStack(Items.BONE), new ItemStack(Items.STRING),
+                new ItemStack(Items.FEATHER), new ItemStack(Items.SAND),
+                new ItemStack(Items.DIRT), new ItemStack(Items.GLASS)
+        );
+        GatheringStorage.write(tag, carried, level.registryAccess());
+        List<ItemStack> restored = GatheringStorage.read(tag, level.registryAccess());
+        require(helper, restored.size() == 20 && GatheringStorage.totalCount(restored) == 20,
+                "Storage encoding truncated item kinds beyond the legacy sixteen-entry limit");
+        helper.succeed();
+    }
+
     private static void require(GameTestHelper helper, boolean condition, String message) {
         if (!condition) throw helper.assertionException(message);
     }

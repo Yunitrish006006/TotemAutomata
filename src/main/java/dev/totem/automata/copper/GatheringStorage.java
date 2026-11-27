@@ -10,7 +10,11 @@ import java.util.Optional;
 
 /** Shared-capacity carried storage for gathering drops. */
 public final class GatheringStorage {
-    public static final int MAX_STACK_SIZE = 16;
+    /** Maximum serialized item-kind entries; carried item count is a separate setting. */
+    public static final int MAX_STORAGE_ENTRIES = AutomataServerConfig.MAX_CARRIED_ITEM_COUNT;
+    /** Legacy name retained for menu slot-layout callers. */
+    @Deprecated(forRemoval = false)
+    public static final int MAX_STACK_SIZE = MAX_STORAGE_ENTRIES;
     private static final String LEGACY_KEY = "totem_automata_gathering_storage_stack";
     private static final String SLOT_PREFIX = "totem_automata_gathering_storage_slot_";
 
@@ -18,12 +22,16 @@ public final class GatheringStorage {
 
     /** Normalizes mixed drops while enforcing only the shared total-item limit. */
     public static Optional<List<ItemStack>> normalizeDrops(List<ItemStack> rawDrops) {
+        return normalizeDrops(rawDrops, AutomataServerConfig.maxCarriedItemCount());
+    }
+
+    public static Optional<List<ItemStack>> normalizeDrops(List<ItemStack> rawDrops, int maxCarriedItemCount) {
         List<ItemStack> normalized = new ArrayList<>();
         int total = 0;
         for (ItemStack drop : rawDrops) {
             if (drop.isEmpty()) continue;
             total += drop.getCount();
-            if (total > MAX_STACK_SIZE) return Optional.empty();
+            if (total > maxCarriedItemCount) return Optional.empty();
             merge(normalized, drop);
         }
         return normalized.isEmpty() ? Optional.empty() : Optional.of(copy(normalized));
@@ -31,7 +39,7 @@ public final class GatheringStorage {
 
     public static List<ItemStack> read(CompoundTag tag, RegistryAccess registryAccess) {
         List<ItemStack> stacks = new ArrayList<>();
-        for (int slot = 0; slot < MAX_STACK_SIZE; slot++) {
+        for (int slot = 0; slot < MAX_STORAGE_ENTRIES; slot++) {
             ItemStack stack = CopperGolemData.readItemStack(tag, SLOT_PREFIX + slot, registryAccess);
             if (!stack.isEmpty()) stacks.add(stack);
         }
@@ -44,7 +52,7 @@ public final class GatheringStorage {
 
     public static void write(CompoundTag tag, List<ItemStack> stacks, RegistryAccess registryAccess) {
         tag.remove(LEGACY_KEY);
-        for (int slot = 0; slot < MAX_STACK_SIZE; slot++) tag.remove(SLOT_PREFIX + slot);
+        for (int slot = 0; slot < MAX_STORAGE_ENTRIES; slot++) tag.remove(SLOT_PREFIX + slot);
         List<ItemStack> normalized = new ArrayList<>();
         for (ItemStack stack : stacks) if (!stack.isEmpty()) merge(normalized, stack);
         if (!normalized.isEmpty()) {
@@ -52,24 +60,36 @@ public final class GatheringStorage {
         }
         int slot = 0;
         for (ItemStack stack : normalized) {
-            if (slot >= MAX_STACK_SIZE) break;
+            if (slot >= MAX_STORAGE_ENTRIES) break;
             CopperGolemData.writeItemStack(tag, SLOT_PREFIX + slot++, stack, registryAccess);
         }
     }
 
     public static boolean canStore(List<ItemStack> storage, List<ItemStack> drops) {
-        return totalCount(storage) + totalCount(drops) <= MAX_STACK_SIZE;
+        return canStore(storage, drops, AutomataServerConfig.maxCarriedItemCount());
+    }
+
+    public static boolean canStore(List<ItemStack> storage, List<ItemStack> drops, int maxCarriedItemCount) {
+        return totalCount(storage) + totalCount(drops) <= maxCarriedItemCount;
     }
 
     public static List<ItemStack> addDrops(List<ItemStack> storage, List<ItemStack> drops) {
-        if (!canStore(storage, drops)) return copy(storage);
+        return addDrops(storage, drops, AutomataServerConfig.maxCarriedItemCount());
+    }
+
+    public static List<ItemStack> addDrops(List<ItemStack> storage, List<ItemStack> drops, int maxCarriedItemCount) {
+        if (!canStore(storage, drops, maxCarriedItemCount)) return copy(storage);
         List<ItemStack> result = new ArrayList<>(copy(storage));
         for (ItemStack drop : drops) if (!drop.isEmpty()) merge(result, drop);
         return copy(result);
     }
 
     public static boolean full(List<ItemStack> storage) {
-        return totalCount(storage) >= MAX_STACK_SIZE;
+        return full(storage, AutomataServerConfig.maxCarriedItemCount());
+    }
+
+    public static boolean full(List<ItemStack> storage, int maxCarriedItemCount) {
+        return totalCount(storage) >= maxCarriedItemCount;
     }
 
     public static int totalCount(List<ItemStack> stacks) {

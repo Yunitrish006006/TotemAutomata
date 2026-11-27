@@ -9,6 +9,17 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PersistedGatheringScannerTest {
+    @Test void selectionVolumeArithmeticSaturatesInsteadOfWrappingUnderAdversarialBounds() {
+        var oversized = new GatheringScanCursor.Bounds(
+                Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE,
+                Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        assertEquals(Long.MAX_VALUE, oversized.volume());
+        assertTrue(oversized.volume() > GolemAreaJobManager.MAX_SELECTION_VOLUME);
+
+        var capped = new GatheringScanCursor.Bounds(0, 0, 0, 63, 63, 63);
+        assertEquals(GolemAreaJobManager.MAX_SELECTION_VOLUME, capped.volume());
+    }
+
     @Test void drivesCursorAndPersistsTheFirstAcceptedWorldCandidate() {
         CompoundTag tag = new CompoundTag();
         var bounds = new GatheringScanCursor.Bounds(0, 0, 0, 1, 0, 1);
@@ -79,5 +90,34 @@ class PersistedGatheringScannerTest {
 
         assertEquals(0, idle.inspectedPositions());
         assertEquals(before, tag);
+    }
+
+    @Test void defersCostlyValidationWithoutLosingTheCandidateWhenAreaWorkUsedTheTickCredit() {
+        CompoundTag tag = new CompoundTag();
+        var bounds = new GatheringScanCursor.Bounds(0, 0, 0, 3, 0, 0);
+        AtomicInteger expensiveChecks = new AtomicInteger();
+
+        var deferred = PersistedGatheringScanner.tick(tag, bounds, 10, 4,
+                pos -> pos.getX() == 2,
+                pos -> {
+                    expensiveChecks.incrementAndGet();
+                    return true;
+                },
+                false);
+
+        assertTrue(deferred.target().isEmpty());
+        assertEquals(2, GatheringRuntimeState.scanCursor(tag));
+        assertEquals(0, expensiveChecks.get());
+
+        var accepted = PersistedGatheringScanner.tick(tag, bounds, 11, 4,
+                pos -> pos.getX() == 2,
+                pos -> {
+                    expensiveChecks.incrementAndGet();
+                    return true;
+                },
+                true);
+
+        assertEquals(new BlockPos(2, 0, 0), accepted.target().orElseThrow());
+        assertEquals(1, expensiveChecks.get());
     }
 }
