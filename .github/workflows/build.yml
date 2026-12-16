@@ -152,6 +152,17 @@ jobs:
           cp "build/libs/${artifact}" build/release-artifact/
           jq -n --arg repository "$GITHUB_REPOSITORY" --arg source "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" --arg version "$version" --arg artifact "$artifact" --arg sha "$sha" --arg core_source "$core_source" --arg core_sha "$core_sha" --arg dependency_source "$dependency_source" --arg dependency_sha "$dependency_sha" '{repository:$repository,source_commit:$source,run_id:$run,run_attempt:$attempt,version:$version,artifact:$artifact,sha512:$sha,core_version:"0.7.25",core_source_commit:$core_source,core_artifact_sha512:$core_sha,excavation_source_commit:$dependency_source,excavation_version:"0.1.17",excavation_artifact_sha512:$dependency_sha}' > build/release-artifact/build-provenance.json
 
+      - name: Preserve candidate artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: candidate-diagnostics-${{ github.run_attempt }}
+          path: |
+            build/libs/totem-automata-*.jar
+            .lockstep/TotemCore/build/libs/totem-core-*.jar
+            .lockstep/TotemExcavation/build/libs/totem-excavation-*.jar
+          if-no-files-found: ignore
+
       - name: Upload immutable validated release artifact
         uses: actions/upload-artifact@v4
         with:
