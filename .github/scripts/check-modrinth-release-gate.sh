@@ -26,22 +26,27 @@ if ! command -v jq >/dev/null 2>&1; then
   exit 2
 fi
 
-require_literal 'CORE_REF: 424b90dc3929caa8c1afcfca7e63c50a64bde669' \
+require_literal 'CORE_REF: b752da8effa78be92c6ce1d1cefef0931ad3f4d3' \
   'release TotemCore commit pin is stale.'
-require_literal 'EXCAVATION_REF: 9070535bb43f2902c94a80e8f62c1e66c1ff948b' \
+require_literal 'EXCAVATION_REF: e3296d0d3014c5c6e25ac2768ff81d77b48f3459' \
   'release TotemExcavation commit pin is stale.'
 require_literal 'TOTEM_EXCAVATION_REFERENCE_VERSION_ID:' \
   'TotemExcavation Modrinth reference version is missing.'
 require_literal '[[ "$TOTEM_EXCAVATION_REFERENCE_VERSION_ID" != PENDING_* ]]' \
   'pending TotemExcavation publication references do not fail closed.'
-require_literal 'TOTEM_CORE_DEPENDENCY_FILE: totem-core-0.7.23.jar' \
+require_literal 'TOTEM_CORE_DEPENDENCY_FILE: totem-core-0.7.25.jar' \
   'required TotemCore reference artifact is not exact.'
-require_literal "--arg core '>=0.7.23 <0.8.0'" \
+require_literal "--arg core '>=0.7.25 <0.8.0'" \
   'release JAR metadata validation still accepts a pre-line TotemCore range.'
-require_literal 'TOTEM_EXCAVATION_DEPENDENCY_FILE: totem-excavation-0.1.16.jar' \
+require_literal 'TOTEM_EXCAVATION_DEPENDENCY_FILE: totem-excavation-0.1.17.jar' \
   'optional TotemExcavation reference artifact is not exact.'
-require_literal '.github/staging/modrinth-changelog-*.md' \
-  'release changelog changes do not trigger the publication workflow.'
+require_literal 'workflow_dispatch:' \
+  'publication is not restricted to manual dispatch.'
+require_literal '[[ "$EVENT_NAME" == workflow_dispatch ]] || fail_release_source' \
+  'publication does not reject non-manual events.'
+if awk '/^on:/{in_triggers=1; next} in_triggers && /^[^[:space:]#]/{exit} in_triggers && /^  [[:alnum:]_]+:/ && !/^  workflow_dispatch:/{found=1} END {exit !found}' "$workflow"; then
+  fail 'publication must not have automatic event triggers.'
+fi
 require_literal '.github/scripts/check-modrinth-release-gate.sh' \
   'release-gate script changes do not trigger the publication workflow.'
 require_literal '.github/scripts/modrinth-error-summary.jq' \
@@ -58,7 +63,7 @@ require_literal 'for workflow in build.yml;' \
   'exact-source deterministic Build gate is not required.'
 require_literal '.workflow_run.id==($run|tonumber) and .workflow_run.head_sha==$source' \
   'artifact identity is not bound to the verified Build run and source.'
-require_literal '.excavation_source_commit==$dependency_source and .excavation_version=="0.1.16" and .excavation_artifact_sha512==$dependency_sha' \
+require_literal '.excavation_source_commit==$dependency_source and .excavation_version=="0.1.17" and .excavation_artifact_sha512==$dependency_sha' \
   'Excavation dependency provenance is not verified.'
 require_literal '.hashes.sha512 == $sha' \
   'published Excavation artifact does not match the validated dependency SHA512.'
@@ -80,8 +85,8 @@ require_literal 'version_type:"release"' \
   'Modrinth create metadata is not pinned to release.'
 require_literal 'environment:"client_and_server"' \
   'Modrinth create metadata is not pinned to client_and_server.'
-require_literal 'release Minecraft version must be exactly 26.3.' \
-  'release Minecraft version is not pinned to 26.3.'
+require_literal 'release Minecraft version must be exactly 26.4.' \
+  'release Minecraft version is not pinned to 26.4.'
 require_literal -- '--argjson deps "$deps"' \
   'Modrinth create metadata does not receive the verified dependency array.'
 require_literal '"version/${TOTEM_EXCAVATION_REFERENCE_VERSION_ID}"' \
@@ -127,15 +132,15 @@ done
 verify_dependencies() {
   jq -e \
     --arg fabric P7dR8mSH \
-    --arg core_file totem-core-0.7.23.jar \
+    --arg core_file totem-core-0.7.25.jar \
     --arg excavation excavation-project \
     -f "$remote_filter"
 }
 
 accepted=(
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH","version_id":null,"file_name":null},{"dependency_type":"required","project_id":null,"version_id":null,"file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"excavation-project","version_id":null,"file_name":null}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH","version_id":null,"file_name":null},{"dependency_type":"required","project_id":null,"version_id":null,"file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"excavation-project","version_id":null,"file_name":null}]}'
   '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH","version_id":null,"file_name":null},{"dependency_type":"required","project_id":null,"version_id":null,"file_name":null},{"dependency_type":"optional","project_id":"excavation-project","version_id":null,"file_name":null}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
 )
 for candidate in "${accepted[@]}"; do
   if ! verify_dependencies <<<"$candidate" >/dev/null; then
@@ -145,11 +150,11 @@ done
 
 rejected=(
   '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"wrong-core.jar"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"wrong-excavation"}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"optional","file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.23.jar","version_id":"wrong-version"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"excavation-project","file_name":"wrong.jar"}]}'
-  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.23.jar"},{"dependency_type":"optional","project_id":"excavation-project"},{"dependency_type":"optional","project_id":"extra"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"wrong-excavation"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"optional","file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.25.jar","version_id":"wrong-version"},{"dependency_type":"optional","project_id":"excavation-project"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"excavation-project","file_name":"wrong.jar"}]}'
+  '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},{"dependency_type":"required","file_name":"totem-core-0.7.25.jar"},{"dependency_type":"optional","project_id":"excavation-project"},{"dependency_type":"optional","project_id":"extra"}]}'
   '{"dependencies":[{"dependency_type":"required","project_id":"P7dR8mSH"},"error",{"dependency_type":"optional","project_id":"excavation-project"}]}'
 )
 for candidate in "${rejected[@]}"; do

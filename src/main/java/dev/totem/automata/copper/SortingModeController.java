@@ -34,11 +34,12 @@ public final class SortingModeController {
                     || snapshot.rememberedSource().filter(source -> source.dimension().equals(binding.dimension()) && source.containerPos().equals(binding.containerPos())).isPresent()) continue;
             TransportItemTarget target = ops.target(level, binding.containerPos());
             attempted.add(binding);
+            Container targetContainer = target == null ? null : target.getBlockEntityContainer(level);
             Optional<SortingOperations.Source> source = snapshot.rememberedSource();
-            if (target != null && source.isPresent()
+            if (targetContainer != null && source.isPresent()
                     && source.get().dimension().equals(level.dimension())
                     && ops.mayTransfer(golem, level, source.get().containerPos(), binding.containerPos())
-                    && ops.canAccept(golem, level, binding, target.container(), carried, snapshot)) {
+                    && ops.canAccept(golem, level, binding, targetContainer, carried, snapshot)) {
                 ops.rememberTriedDestinations(golem, attempted);
                 return Optional.of(target);
             }
@@ -80,9 +81,10 @@ public final class SortingModeController {
         Optional<SortingOperations.Source> source = snapshot.rememberedSource();
         if (source.isEmpty() || !source.get().dimension().equals(level.dimension())) return false;
         TransportItemTarget target = ops.target(level, source.get().containerPos()); if (target == null) return false;
+        Container sourceContainer = target.getBlockEntityContainer(level); if (sourceContainer == null) return false;
         if (!ops.mayReturnToSource(
-                golem, level, source.get().containerPos(), target.container(), snapshot)) return false;
-        ItemStack remaining = ops.returnToSource(target.container(), carried, source.get().slot()); target.container().setChanged();
+                golem, level, source.get().containerPos(), sourceContainer, snapshot)) return false;
+        ItemStack remaining = ops.returnToSource(sourceContainer, carried, source.get().slot()); sourceContainer.setChanged();
         golem.setItemInHand(InteractionHand.MAIN_HAND, remaining);
         if (remaining.isEmpty()) { ops.clearRememberedSource(golem); return true; }
         return false;
@@ -116,9 +118,10 @@ public final class SortingModeController {
             if (!binding.dimension().equals(level.dimension())
                     || binding.containerPos().equals(sourcePos)) continue;
             TransportItemTarget target = ops.target(level, binding.containerPos());
-            if (target != null
+            Container targetContainer = target == null ? null : target.getBlockEntityContainer(level);
+            if (targetContainer != null
                     && ops.mayTransfer(golem, level, sourcePos, binding.containerPos())
-                    && ops.canAccept(golem, level, binding, target.container(), candidate, snapshot)) {
+                    && ops.canAccept(golem, level, binding, targetContainer, candidate, snapshot)) {
                 return true;
             }
         }

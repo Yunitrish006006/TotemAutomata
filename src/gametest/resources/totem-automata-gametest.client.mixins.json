@@ -3,8 +3,7 @@
   "package": "dev.totem.automata.gametest.mixin.client",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "CopperGolemMenuScreenTestAccessor",
-    "ObserverPacketProbeMixin"
+    "CopperGolemMenuScreenTestAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

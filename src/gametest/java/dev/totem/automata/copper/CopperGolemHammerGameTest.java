@@ -533,30 +533,34 @@ public final class CopperGolemHammerGameTest {
             if (server != level.getServer()) return;
             controller.tick(server, behavior);
             if (level.getBlockState(candidate).isAir()) {
-                try {
-                    CompoundTag completed = CopperGolemData.readEntityTag(golem);
-                    ItemStack carriedTool = CopperGolemData.readItemStack(completed, TOOL,
-                            level.registryAccess());
-                    List<ItemStack> carried = GatheringStorage.read(completed, level.registryAccess());
-                    require(helper, GatheringStorage.totalCount(carried) == 2
-                                    && carried.stream().anyMatch(stack -> stack.is(Items.COBBLESTONE)
-                                            && stack.getCount() == 2),
-                            "Scheduled area transaction did not retain both exact stone drops");
-                    require(helper, carriedTool.getDamageValue() == toolDamageAfterTrigger + 1,
-                            "Scheduled area transaction did not apply exactly one tool durability cost");
-                    require(helper, completed.getIntOr(CopperGolemData.TAG_FUEL_TICKS, 0)
-                                    == fuelTicksAfterTrigger - CopperGolemFuelService.FUEL_TICKS_PER_TRANSPORT,
-                            "Scheduled area transaction did not consume exactly one transport fuel charge");
-                    require(helper, !areaJobs.hasJob(golem.getUUID())
-                                    && controller.diagnostics().committedAreaTargets() == 1,
-                            "Scheduler did not complete exactly one additional area target; job="
-                                    + areaJobs.progress(golem.getUUID()) + ", controller="
-                                    + controller.diagnostics() + ", jobDiagnostics="
-                                    + areaJobs.diagnostics(level.getGameTime()));
-                } finally {
-                    cleanup();
-                }
-                helper.succeed();
+                // Complete from the GameTest tick so its batch listener is notified.
+                SCHEDULED_AREA_BATCH_RUNS.remove(this);
+                helper.runAfterDelay(1, () -> {
+                    try {
+                        CompoundTag completed = CopperGolemData.readEntityTag(golem);
+                        ItemStack carriedTool = CopperGolemData.readItemStack(completed, TOOL,
+                                level.registryAccess());
+                        List<ItemStack> carried = GatheringStorage.read(completed, level.registryAccess());
+                        require(helper, GatheringStorage.totalCount(carried) == 2
+                                        && carried.stream().anyMatch(stack -> stack.is(Items.COBBLESTONE)
+                                                && stack.getCount() == 2),
+                                "Scheduled area transaction did not retain both exact stone drops");
+                        require(helper, carriedTool.getDamageValue() == toolDamageAfterTrigger + 1,
+                                "Scheduled area transaction did not apply exactly one tool durability cost");
+                        require(helper, completed.getIntOr(CopperGolemData.TAG_FUEL_TICKS, 0)
+                                        == fuelTicksAfterTrigger - CopperGolemFuelService.FUEL_TICKS_PER_TRANSPORT,
+                                "Scheduled area transaction did not consume exactly one transport fuel charge");
+                        require(helper, !areaJobs.hasJob(golem.getUUID())
+                                        && controller.diagnostics().committedAreaTargets() == 1,
+                                "Scheduler did not complete exactly one additional area target; job="
+                                        + areaJobs.progress(golem.getUUID()) + ", controller="
+                                        + controller.diagnostics() + ", jobDiagnostics="
+                                        + areaJobs.diagnostics(level.getGameTime()));
+                    } finally {
+                        cleanup();
+                    }
+                    helper.succeed();
+                });
                 return;
             }
             if (++elapsedTicks >= 120) {
@@ -564,13 +568,14 @@ public final class CopperGolemHammerGameTest {
                 CompoundTag stalled = CopperGolemData.readEntityTag(golem);
                 var controllerState = controller.diagnostics();
                 var jobState = areaJobs.diagnostics(level.getGameTime());
-                cleanup();
-                helper.fail("Scheduled area job did not commit its candidate within 120 ticks; progress="
+                String failure = "Scheduled area job did not commit its candidate within 120 ticks; progress="
                         + progress + ", controller=" + controllerState + ", jobs="
                         + jobState + ", activity="
                         + CopperGolemData.activity(stalled) + ", workArea="
                         + GatheringConfiguration.scanBounds(stalled, level.dimension()) + ", operator="
-                        + GatheringOperator.operatorId(golem) + ", golemPos=" + golem.blockPosition());
+                        + GatheringOperator.operatorId(golem) + ", golemPos=" + golem.blockPosition();
+                cleanup();
+                helper.runAfterDelay(1, () -> helper.fail(failure));
             }
         }
 

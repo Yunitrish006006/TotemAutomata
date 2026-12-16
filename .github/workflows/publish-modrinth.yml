@@ -1,17 +1,6 @@
 name: Publish Modrinth
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - gradle.properties
-      - .github/staging/modrinth-changelog-*.md
-      - .github/workflows/publish-modrinth.yml
-      - .github/scripts/check-modrinth-release-gate.sh
-      - .github/scripts/modrinth-error-summary.jq
-      - .github/scripts/modrinth-dependency-summary.jq
-      - .github/scripts/normalize-modrinth-dry-run.sh
-      - .github/scripts/verify-modrinth-remote-dependencies.jq
   workflow_dispatch:
     inputs:
       dry_run:
@@ -30,12 +19,12 @@ concurrency:
 
 env:
   MODULE_ID: totem-automata
-  CORE_REF: 424b90dc3929caa8c1afcfca7e63c50a64bde669
-  EXCAVATION_REF: 9070535bb43f2902c94a80e8f62c1e66c1ff948b
+  CORE_REF: b752da8effa78be92c6ce1d1cefef0931ad3f4d3
+  EXCAVATION_REF: e3296d0d3014c5c6e25ac2768ff81d77b48f3459
   FABRIC_API_PROJECT_ID: P7dR8mSH
-  TOTEM_EXCAVATION_REFERENCE_VERSION_ID: HvIaRBvN
-  TOTEM_CORE_DEPENDENCY_FILE: totem-core-0.7.23.jar
-  TOTEM_EXCAVATION_DEPENDENCY_FILE: totem-excavation-0.1.16.jar
+  TOTEM_EXCAVATION_REFERENCE_VERSION_ID: PENDING_0_1_17
+  TOTEM_CORE_DEPENDENCY_FILE: totem-core-0.7.25.jar
+  TOTEM_EXCAVATION_DEPENDENCY_FILE: totem-excavation-0.1.17.jar
 
 jobs:
   publish:
@@ -52,7 +41,6 @@ jobs:
         shell: bash
         env:
           EVENT_NAME: '${{ github.event_name }}'
-          BEFORE_SHA: '${{ github.event.before }}'
           REQUESTED_DRY_RUN: '${{ inputs.dry_run }}'
         run: |
           set -euo pipefail
@@ -65,21 +53,10 @@ jobs:
           [[ -n "$current" ]] \
             || fail_release_source 'gradle.properties has no mod_version.'
 
-          should_publish=false
-          dry_run=false
-          if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-            should_publish=true
-            if ! dry_run="$(.github/scripts/normalize-modrinth-dry-run.sh "${REQUESTED_DRY_RUN:-true}")"; then
-              fail_release_source 'manual dry_run input is invalid.'
-            fi
-          else
-            changed="$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA" 2>/dev/null || true)"
-            previous="$(git show "${BEFORE_SHA}:gradle.properties" 2>/dev/null \
-              | sed -n 's/^mod_version=//p' || true)"
-            if [[ -z "$previous" || "$previous" != "$current" ]] \
-                || grep -Eq '^\.github/(staging/modrinth-changelog-.*\.md|workflows/publish-modrinth\.yml|scripts/(check-modrinth-release-gate\.sh|modrinth-error-summary\.jq|modrinth-dependency-summary\.jq|normalize-modrinth-dry-run\.sh|verify-modrinth-remote-dependencies\.jq))$' <<<"$changed"; then
-              should_publish=true
-            fi
+          [[ "$EVENT_NAME" == workflow_dispatch ]] || fail_release_source 'manual dispatch is required.'
+          should_publish=true
+          if ! dry_run="$(.github/scripts/normalize-modrinth-dry-run.sh "${REQUESTED_DRY_RUN:-true}")"; then
+            fail_release_source 'manual dry_run input is invalid.'
           fi
 
           echo "should_publish=$should_publish" >> "$GITHUB_OUTPUT"
@@ -165,7 +142,7 @@ jobs:
           core_sha="$(jq -er .core_artifact_sha512 ".github/staging/release-validation-${version}.json")"
           [[ "$sha" == "$expected_sha" ]]
           dependency_sha="$(jq -er .excavation_artifact_sha512 ".github/staging/release-validation-${version}.json")"
-          jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$RELEASE_SHA" --arg run "$BUILD_RUN_ID" --arg attempt "$BUILD_RUN_ATTEMPT" --arg version "$version" --arg artifact "$artifact" --arg sha "$sha" --arg core "$CORE_REF" --arg core_sha "$core_sha" --arg dependency_source "$EXCAVATION_REF" --arg dependency_sha "$dependency_sha" '.repository==$repo and .source_commit==$source and .run_id==$run and .run_attempt==$attempt and .version==$version and .artifact==$artifact and .sha512==$sha and .core_version=="0.7.23" and .core_source_commit==$core and .core_artifact_sha512==$core_sha and .excavation_source_commit==$dependency_source and .excavation_version=="0.1.16" and .excavation_artifact_sha512==$dependency_sha' build/libs/build-provenance.json >/dev/null
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$RELEASE_SHA" --arg run "$BUILD_RUN_ID" --arg attempt "$BUILD_RUN_ATTEMPT" --arg version "$version" --arg artifact "$artifact" --arg sha "$sha" --arg core "$CORE_REF" --arg core_sha "$core_sha" --arg dependency_source "$EXCAVATION_REF" --arg dependency_sha "$dependency_sha" '.repository==$repo and .source_commit==$source and .run_id==$run and .run_attempt==$attempt and .version==$version and .artifact==$artifact and .sha512==$sha and .core_version=="0.7.25" and .core_source_commit==$core and .core_artifact_sha512==$core_sha and .excavation_source_commit==$dependency_source and .excavation_version=="0.1.17" and .excavation_artifact_sha512==$dependency_sha' build/libs/build-provenance.json >/dev/null
 
       - name: Publish and verify
         id: modrinth
@@ -195,8 +172,8 @@ jobs:
           archive="$(sed -n 's/^archives_base_name=//p' gradle.properties)"
           mc="$(sed -n 's/^minecraft_version=//p' gradle.properties)"
           [[ -n "$archive" ]] || fail_release 'gradle.properties has no archives_base_name.'
-          [[ "$mc" == 26.3 ]] \
-            || fail_release 'release Minecraft version must be exactly 26.3.'
+          [[ "$mc" == 26.4 ]] \
+            || fail_release 'release Minecraft version must be exactly 26.4.'
           artifact="build/libs/${archive}-${v}.jar"
           [[ -n "$MODRINTH_TOKEN" ]] || fail_release 'MODRINTH_TOKEN is not configured.'
           [[ -n "$MODRINTH_PROJECT_ID" ]] || fail_release 'MODRINTH_PROJECT_ID is not configured.'
@@ -209,7 +186,7 @@ jobs:
               --arg id "$MODULE_ID" \
               --arg v "$v" \
               --arg mc "~${mc}" \
-              --arg core '>=0.7.23 <0.8.0' \
+              --arg core '>=0.7.25 <0.8.0' \
               --arg excavation '>=0.1.5' \
               '.id==$id
                and .version==$v
@@ -282,11 +259,11 @@ jobs:
           core_dependency_file="totem-core-${core_version}.jar"
           excavation_dependency_file="totem-excavation-${excavation_version}.jar"
           [[ "$core_dependency_file" == "$TOTEM_CORE_DEPENDENCY_FILE" ]] \
-            || fail_release 'pinned TotemCore reference artifact is not exactly totem-core-0.7.23.jar.'
+            || fail_release 'pinned TotemCore reference artifact is not exactly totem-core-0.7.25.jar.'
           [[ "$excavation_dependency_file" == "$TOTEM_EXCAVATION_DEPENDENCY_FILE" ]] \
-            || fail_release 'pinned TotemExcavation reference artifact is not exactly totem-excavation-0.1.16.jar.'
+            || fail_release 'pinned TotemExcavation reference artifact is not exactly totem-excavation-0.1.17.jar.'
           [[ "$TOTEM_EXCAVATION_REFERENCE_VERSION_ID" != PENDING_* ]] \
-            || fail_release 'TotemExcavation 0.1.16 publication version ID is pending.'
+            || fail_release 'TotemExcavation 0.1.17 publication version ID is pending.'
 
           fetch_modrinth_json 'TotemExcavation dependency version' \
             "version/${TOTEM_EXCAVATION_REFERENCE_VERSION_ID}" \
@@ -308,7 +285,7 @@ jobs:
                       and any(.files[]; .filename == $file and .primary == true and .hashes.sha512 == $sha))
                | .project_id | strings | select(length > 0)' \
               /tmp/excavation-dependency-version.json)"; then
-            fail_release 'TotemExcavation dependency reference does not resolve to the pinned 0.1.16 artifact.'
+            fail_release 'TotemExcavation dependency reference does not resolve to the pinned 0.1.17 artifact.'
           fi
           [[ "$excavation_dependency_project" != "$FABRIC_API_PROJECT_ID" \
               && "$excavation_dependency_project" != "$p" ]] \
@@ -376,7 +353,7 @@ jobs:
                 --arg excavation "$excavation_dependency_project" \
                 -f .github/scripts/verify-modrinth-remote-dependencies.jq \
                 <<<"$data" >/dev/null; then
-            fail_release 'constructed release metadata does not match release, Minecraft 26.3, Fabric, client_and_server, or exact dependency requirements.'
+            fail_release 'constructed release metadata does not match release, Minecraft 26.4, Fabric, client_and_server, or exact dependency requirements.'
           fi
 
           fetch_modrinth_json 'release versions' \
@@ -456,7 +433,7 @@ jobs:
                and (([.files[] | select(.primary==true)][0] // .files[0]).filename==$f)
                and (([.files[] | select(.primary==true)][0] // .files[0]).hashes.sha512==$sha)' \
               /tmp/remote.json >/dev/null; then
-            fail_release 'remote version does not match release, Minecraft 26.3, Fabric, file name, or SHA-512 metadata.'
+            fail_release 'remote version does not match release, Minecraft 26.4, Fabric, file name, or SHA-512 metadata.'
           fi
           if ! jq -e \
               --arg fabric "$FABRIC_API_PROJECT_ID" \
