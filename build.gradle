@@ -419,7 +419,12 @@ tasks.named('jar', Jar) {
                 normalizedManifest.write(output)
                 output.closeEntry()
 
-                entries.findAll { it.name != 'META-INF/MANIFEST.MF' }
+                // Git does not preserve empty directories; exclude them so an
+                // untracked local directory cannot change the release hash.
+                entries.findAll { entry ->
+                    entry.name != 'META-INF/MANIFEST.MF' && (!entry.directory ||
+                            entries.any { other -> !other.directory && other.name.startsWith(entry.name) })
+                }
                         .sort { it.name }
                         .each { entry ->
                             def normalizedEntry = new java.util.zip.ZipEntry(entry.name)
