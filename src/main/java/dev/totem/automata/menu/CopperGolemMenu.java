@@ -73,17 +73,17 @@ public final class CopperGolemMenu extends AbstractContainerMenu {
         return original;
     }
     private void addPlayerSlots(Inventory inventory) {
-        for (int row=0; row<3; row++) for (int col=0; col<9; col++) addSlot(new Slot(inventory, col+row*9+9, CopperGolemMenuLayout.PLAYER_INVENTORY_X+col*18, CopperGolemMenuLayout.PLAYER_INVENTORY_Y+row*18));
-        for (int col=0; col<9; col++) addSlot(new Slot(inventory, col, CopperGolemMenuLayout.PLAYER_INVENTORY_X+col*18, CopperGolemMenuLayout.PLAYER_HOTBAR_Y));
+        for (int row=0; row<3; row++) for (int col=0; col<9; col++) addSlot(new Slot(inventory, col+row*9+9, CopperGolemMenuLayout.PLAYER_INVENTORY_X+col*18, CopperGolemMenuLayout.PLAYER_INVENTORY_Y+row*18, Slot.Section.INVENTORY));
+        for (int col=0; col<9; col++) addSlot(new Slot(inventory, col, CopperGolemMenuLayout.PLAYER_INVENTORY_X+col*18, CopperGolemMenuLayout.PLAYER_HOTBAR_Y, Slot.Section.HOTBAR));
     }
     private boolean editable() { return golem == null || authority.canEditGatheringSlots(golem); }
     private boolean visible() { return golem == null ? gatheringVisible : authority.isGatheringMode(golem); }
     private final class FuelSlot extends Slot {
-        FuelSlot(Container c,int s,int x,int y){super(c,s,x,y);}
+        FuelSlot(Container c,int s,int x,int y){super(c,s,x,y,Slot.Section.FUEL);}
         @Override public boolean mayPlace(ItemStack stack){ return level != null ? authority.isFuel(level, stack) : dev.totem.automata.copper.CopperGolemFuelService.isFuel(null, stack); }
     }
     private final class ToolSlot extends Slot {
-        ToolSlot(Container c,int s,int x,int y){super(c,s,x,y);}
+        ToolSlot(Container c,int s,int x,int y){super(c,s,x,y,Slot.Section.INPUT);}
         @Override public boolean mayPlace(ItemStack stack){return editable() && canPlaceGatheringTool(stack);}
         @Override public boolean mayPickup(Player p){return editable();}
         @Override public boolean isActive(){return visible();}
@@ -91,7 +91,7 @@ public final class CopperGolemMenu extends AbstractContainerMenu {
         @Override public int getMaxStackSize(ItemStack stack){return 1;}
     }
     private final class StorageSlot extends Slot {
-        StorageSlot(Container c,int s,int x,int y){super(c,s,x,y);}
+        StorageSlot(Container c,int s,int x,int y){super(c,s,x,y,Slot.Section.CONTAINER);}
         @Override public boolean mayPlace(ItemStack stack){return false;}
         @Override public boolean mayPickup(Player p){return editable();}
         /** Display paging is client-local; server-authorized storage slots stay active on every page. */

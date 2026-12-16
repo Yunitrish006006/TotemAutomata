@@ -169,7 +169,7 @@ public final class PersistedCopperGolemSnapshotSender implements BiConsumer<net.
         }
         TransportItemsBetweenContainers.TransportItemTarget target =
                 TransportItemsBetweenContainers.TransportItemTarget.tryCreatePossibleTarget(pos, level);
-        return target == null ? null : target.container();
+        return target == null ? null : target.getBlockEntityContainer(level);
     }
 
     private static List<String> acceptedPreview(Container container, SortingLlmState.Config llm) {

@@ -6,7 +6,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -74,7 +75,7 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xC0101010);
     }
 
@@ -153,11 +154,13 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         int x = (width - PANEL_WIDTH) / 2;
         int y = (height - PANEL_HEIGHT) / 2;
         drawCustomTop(graphics, x, y);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, FURNACE_TEXTURE, x, y + 126, 0.0F, 70.0F,
+        graphics.blit(GuiPipeline.TEXTURED, FURNACE_TEXTURE, x, y + 126, 0.0F, 70.0F,
                 PANEL_WIDTH, PANEL_HEIGHT - 126, 256, 256);
         graphics.text(font, title, x + 8, y + 9, 0xFF404040, false);
 
@@ -183,8 +186,8 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
         if (previewGolem != null) {
             int previewLeft = sortingMode && !llmPanelVisible && !sortingCachePanelVisible ? x + 50 : x + 8;
             int previewRight = sortingMode && !llmPanelVisible && !sortingCachePanelVisible ? x + 124 : x + 78;
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
-                    previewLeft, y + 24, previewRight, y + 118, 30, 0.0625F, mouseX, mouseY, previewGolem);
+            EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics,
+                    previewLeft, y + 24, previewRight, y + 118, 30, 0.0625F, previewGolem);
         }
         if (!llmPanelVisible && !sortingMode) {
             renderThoughtBubble(graphics, x, y);
@@ -199,7 +202,7 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
             renderSortingTargetTooltip(graphics, x, y, mouseX, mouseY);
             renderSortingCacheTooltip(graphics, x, y, mouseX, mouseY);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, tick);
+        super.extractRenderState(graphics);
     }
 
     private void drawCustomTop(GuiGraphicsExtractor graphics, int x, int y) {
@@ -212,7 +215,7 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
     }
 
     private void renderSlot(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 18, 18);
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, 18, 18);
     }
 
     private void renderItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
@@ -222,7 +225,7 @@ final class VanillaCopperGolemBackpackPrototypeScreen extends Screen {
 
     private void renderFuelRemaining(GuiGraphicsExtractor graphics, int x, int y) {
         int flameHeight = 10;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, LIT_PROGRESS,
+        graphics.blitSprite(GuiPipeline.TEXTURED, LIT_PROGRESS,
                 14, 14, 0, 14 - flameHeight,
                 x + 119, y + 72 + 14 - flameHeight, 14, flameHeight);
     }

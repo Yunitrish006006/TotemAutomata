@@ -14,7 +14,8 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.PreeditEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.gui.screens.social.EntityPortraitWidget;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -400,16 +401,18 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
+    public void extractBackground(GuiGraphicsExtractor graphics) {
         graphics.fill(0, 0, width, height, 0xC0000000);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tick) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
         refreshSnapshotState();
         var bounds = CopperGolemMenuPanelLayout.bounds(width, height);
         drawCustomTop(graphics, bounds);
-        graphics.blit(RenderPipelines.GUI_TEXTURED, FURNACE_TEXTURE, bounds.x(), bounds.y() + 126, 0.0F, 70.0F,
+        graphics.blit(GuiPipeline.TEXTURED, FURNACE_TEXTURE, bounds.x(), bounds.y() + 126, 0.0F, 70.0F,
                 bounds.width(), bounds.height() - 126, 256, 256);
         graphics.text(font, Component.literal(trimToWidth(Component.translatable("entity.minecraft.copper_golem").getString(), 88)),
                 bounds.x() + 8, bounds.y() + 9, 0xFF404040, false);
@@ -419,14 +422,14 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
                         bounds.x() + 12, bounds.y() + 58, 0xFF9B3030));
         drawHeaderIcons(graphics, bounds, mouseX, mouseY);
         drawSlotBackings(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, tick);
+        super.extractRenderState(graphics);
         if (!draggedFilterItem.isEmpty()) {
             graphics.item(draggedFilterItem, mouseX - 8, mouseY - 8);
         }
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor graphics) {
         // The vanilla lower inventory texture already communicates this area.
     }
 
@@ -869,8 +872,8 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
         }
         if (golem == null) golem = previewGolem;
         if (golem != null) {
-            InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, left, top, right, bottom,
-                    30, 0.0625F, mouseX, mouseY, golem);
+            EntityPortraitWidget.extractEntityInInventoryFollowsMouse(graphics, left, top, right, bottom,
+                    30, 0.0625F, golem);
         }
     }
 
@@ -881,7 +884,7 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
         int flameHeight = 10;
         int flameX = bounds.x() + (sorting ? 29 : 96);
         int flameY = bounds.y() + (sorting ? 102 : 76);
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, LIT_PROGRESS, 14, 14, 0, 14 - flameHeight,
+        graphics.blitSprite(GuiPipeline.TEXTURED, LIT_PROGRESS, 14, 14, 0, 14 - flameHeight,
                 flameX, flameY + 14 - flameHeight, 14, flameHeight);
         if (snapshot.infiniteFuel()) {
             graphics.text(font,
@@ -896,7 +899,7 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
     }
 
     private void renderSlot(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y) {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 18, 18);
+        graphics.blitSprite(GuiPipeline.TEXTURED, sprite, x, y, 18, 18);
     }
 
     private void renderItem(GuiGraphicsExtractor graphics, ItemStack stack, int x, int y) {
@@ -1320,7 +1323,7 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
     }
 
     private static void setVisible(net.minecraft.client.gui.components.AbstractWidget widget, boolean visible) {
-        widget.visible = visible;
+        widget.setVisible(visible);
         widget.active = visible;
     }
 }

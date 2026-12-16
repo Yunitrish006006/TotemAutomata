@@ -44,9 +44,10 @@ public abstract class AbstractSortingOperations implements SortingOperations {
             for (CopperGolemBinding binding : snapshot.bindings()) {
                 if (!binding.dimension().equals(level.dimension()) || binding.containerPos().equals(sourcePos)) continue;
                 var target = target(level, binding.containerPos());
-                if (target != null
+                Container targetContainer = target == null ? null : target.getBlockEntityContainer(level);
+                if (targetContainer != null
                         && mayTransfer(golem, level, sourcePos, binding.containerPos())
-                        && canAccept(golem, level, binding, target.container(), candidate, snapshot)) {
+                        && canAccept(golem, level, binding, targetContainer, candidate, snapshot)) {
                     return OptionalInt.of(slot);
                 }
             }
@@ -163,8 +164,10 @@ public abstract class AbstractSortingOperations implements SortingOperations {
         Optional<CopperGolemBinding> source = CopperGolemData.readBinding(tag, BLOCKED_SOURCE_DIM, BLOCKED_SOURCE_X, BLOCKED_SOURCE_Y, BLOCKED_SOURCE_Z);
         if (source.isEmpty() || !source.get().dimension().equals(level.dimension())) return true;
         var target = target(level, source.get().containerPos()); if (target == null) return true;
+        Container sourceContainer = target.getBlockEntityContainer(level);
+        if (sourceContainer == null) return true;
         List<CopperGolemBinding> bindings = CopperGolemData.readBindings(tag);
-        return tag.getIntOr(BLOCKED_SOURCE_HASH, 0) != hash(target.container())
+        return tag.getIntOr(BLOCKED_SOURCE_HASH, 0) != hash(sourceContainer)
                 || tag.getIntOr(BLOCKED_BINDINGS_HASH, 0) != hashBindings(bindings)
                 || tag.getIntOr(BLOCKED_TARGETS_HASH, 0) != hashTargets(golem, level, bindings);
     }
@@ -257,7 +260,7 @@ public abstract class AbstractSortingOperations implements SortingOperations {
     private int hashTargets(CopperGolem golem, ServerLevel level, List<CopperGolemBinding> bindings) {
         int result = 1;
         for (CopperGolemBinding binding : bindings) { result = 31 * result + binding.dimension().identifier().hashCode(); result = 31 * result + binding.containerPos().hashCode();
-            if (binding.dimension().equals(level.dimension())) { var target = target(level, binding.containerPos()); result = 31 * result + (target == null ? 0 : hash(target.container())); } }
+            if (binding.dimension().equals(level.dimension())) { var target = target(level, binding.containerPos()); Container container = target == null ? null : target.getBlockEntityContainer(level); result = 31 * result + (container == null ? 0 : hash(container)); } }
         return result;
     }
     private static void initializeBlockedRetry(CompoundTag tag, int gameTick) {

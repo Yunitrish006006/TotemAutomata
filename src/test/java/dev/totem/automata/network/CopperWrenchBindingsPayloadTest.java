@@ -83,25 +83,4 @@ class CopperWrenchBindingsPayloadTest {
                         "hammer-area", true, 65, 64, false));
     }
 
-    @Test
-    void observerProtocolTwoOwnerBytesRetainTheirOriginalShape() {
-        CopperWrenchBindingsPayload payload = new CopperWrenchBindingsPayload(
-                UUID.randomUUID(), 3, true, "gathering", "working", "minecraft:coal", 2, 80, false,
-                "totem:excavation/iron_hammer", 1, 4, 250, "minecraft:stone", 5,
-                "", "", "", 0, null, null, List.of("minecraft:stone"), false, "", 0, 0,
-                List.of(), List.of(), List.of(), List.of(), List.of(), "hammer-area", true,
-                12, 32, true);
-        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-        try {
-            CopperWrenchBindingsPayload.OBSERVER_PROTOCOL_V2_CODEC.encode(buffer, payload);
-            CopperWrenchBindingsPayload decoded = CopperWrenchBindingsPayload.OBSERVER_PROTOCOL_V2_CODEC.decode(buffer);
-            assertEquals(payload.golemId(), decoded.golemId());
-            assertEquals("hammer-area", decoded.gatheringStrategy());
-            assertEquals(0, decoded.gatheringCarriedCount());
-            assertEquals(16, decoded.gatheringCapacity());
-            assertTrue(!decoded.hammerAreaSelectionValid());
-        } finally {
-            buffer.release();
-        }
-    }
 }

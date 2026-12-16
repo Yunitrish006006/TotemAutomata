@@ -53,7 +53,8 @@ public final class ClassifyingSortingOperations extends PersistedSortingOperatio
                 SortingLlmState.Config bindingConfig = SortingLlmState.get(tag, binding);
                 if (!classificationEnabled(bindingConfig, golemConfig) || hasCachedDecision(bindingConfig, candidate)) continue;
                 var target = target(level, binding.containerPos());
-                if (target != null && SortingDestinationService.hasAvailableSpace(target.container(), candidate)) return true;
+                Container container = target == null ? null : target.getBlockEntityContainer(level);
+                if (container != null && SortingDestinationService.hasAvailableSpace(container, candidate)) return true;
             }
         }
         return false;

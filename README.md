@@ -4,24 +4,24 @@ TotemAutomata 讓原版銅魁儡成為可設定的分類與採集助手。玩家
 替每隻銅魁儡設定來源銅箱、目的地、工作區、燃料、工具、手動規則與
 選配的 OpenAI-compatible LLM 判斷。
 
-目前版本需要 TotemCore `>=0.7.22 <0.8.0`；除了 Automata 自有 production
-Screen 的唯讀 semantic provider contract，0.7.18 也提供共用世界框線與任意
+26.4 候選版本需要 TotemCore `>=0.7.25 <0.8.0`；除了 Automata 自有 production
+Screen 的唯讀 semantic provider contract，TotemCore 也提供共用世界框線與任意
 兩點實線 API。
 
 ## 安裝
 
 Client 與 Server 都放入：
 
-1. Fabric API `0.160.5+26.3`
-2. TotemCore `0.7.18`（支援 `>=0.7.22 <0.8.0`）
-3. TotemAutomata `0.1.22`
+1. Fabric API `0.169.4+26.4`
+2. TotemCore `0.7.25`（支援 `>=0.7.25 <0.8.0`）
+3. TotemAutomata `0.1.29`
 
 | 項目 | 需求 |
 | --- | --- |
-| Minecraft | 26.3 |
-| Fabric Loader | 0.19.5+ |
+| Minecraft | 26.4 |
+| Fabric Loader | 0.20.1+ |
 | Java | 25+ |
-| 必要 Totem 模組 | `totem-core >=0.7.22 <0.8.0` |
+| 必要 Totem 模組 | `totem-core >=0.7.25 <0.8.0` |
 | 選配 | TotemRemnant（可攜式容器安全 policy）；TotemExcavation `0.1.5+`（錘子採集）；TotemLocksmith（鎖網路權限） |
 
 Automata 不要求舊整合包、TotemRemnant 或 Cognition；新安裝請直接使用獨立
@@ -145,8 +145,7 @@ API Key 放進公開截圖、issue 或 log。
 
 ## 開發與驗證
 
-CI 會用 TotemCore 0.7.18、TotemExcavation 0.1.13 驗證鎖定組合，發布流程
-使用目前的 TotemCore 0.7.18、TotemExcavation 0.1.13。另會驗證不安裝
+CI 會用 TotemCore 0.7.25、TotemExcavation 0.1.17 驗證鎖定組合。另會驗證不安裝
 TotemExcavation 的 standalone 啟動、Server GameTests 與 headless Client
 GameTests。0.1.17 新增 deterministic scheduler、zero-scan target、event lifecycle、
 stopped zero-work、navigation cadence 與 sorting backoff regression coverage。
