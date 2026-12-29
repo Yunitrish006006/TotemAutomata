@@ -41,6 +41,7 @@ public final class AutomataObserverScreenProvider implements ObserverScreenProvi
             Map<String, String> metadata = new HashMap<>();
             metadata.put("golem_id", safe.golemId().toString());
             metadata.put("gathering_carried_count", Integer.toString(safe.gatheringCarriedCount()));
+            metadata.put("gathering_storage_page", Integer.toString(screen.getMenu().gatheringStoragePage()));
             metadata.put("gathering_capacity", Integer.toString(safe.gatheringCapacity()));
             metadata.put("hammer_area_selection_valid", Boolean.toString(safe.hammerAreaSelectionValid()));
             screen.observerAreaJobStatus().ifPresent(status -> {
@@ -102,6 +103,8 @@ public final class AutomataObserverScreenProvider implements ObserverScreenProvi
         @Override public void applySnapshot(ObserverScreenSnapshot snapshot) {
             if (!AutomataObserverScreenProvider.this.supports(snapshot)
                     || snapshot.sequence() <= sequence) return;
+            // Older protocol 2 producers omitted this optional, zero-based display page.
+            int page = Integer.parseInt(snapshot.metadata().getOrDefault("gathering_storage_page", "0"));
             var items = new ArrayList<ItemStack>(menu.slots.size());
             var remoteSlots = snapshot.slots();
             for (int i = 0; i < menu.slots.size(); i++) {
@@ -110,6 +113,7 @@ public final class AutomataObserverScreenProvider implements ObserverScreenProvi
             menu.initializeContents((int) Math.min(Integer.MAX_VALUE, snapshot.sequence()), items, menu.getCarried());
             CopperWrenchBindingsPayload owner = applyAreaFeedback(
                     decode(snapshot.ownerPayload()), snapshot.metadata());
+            menu.setGatheringStoragePage(page);
             screen.acceptObserverSnapshot(owner);
             screen.acceptObserverAreaJobStatus(readAreaJobStatus(snapshot.metadata(), owner.golemId()));
             int[] data = snapshot.data();
