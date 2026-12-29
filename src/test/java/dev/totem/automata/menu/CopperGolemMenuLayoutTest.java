@@ -4,6 +4,16 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class CopperGolemMenuLayoutTest {
+    @Test void menuStartsAtTheCompactPanelCoordinatesUsedByVanillaSlotWidgets() {
+        assertEquals(119, CopperGolemMenuLayout.FUEL_SLOT_X);
+        assertEquals(71, CopperGolemMenuLayout.FUEL_SLOT_Y);
+        assertEquals(96, CopperGolemMenuLayout.GATHERING_TOOL_SLOT_X);
+        assertEquals(42, CopperGolemMenuLayout.GATHERING_TOOL_SLOT_Y);
+        assertEquals(8, CopperGolemMenuLayout.PLAYER_INVENTORY_X);
+        assertEquals(139, CopperGolemMenuLayout.PLAYER_INVENTORY_Y);
+        assertEquals(197, CopperGolemMenuLayout.PLAYER_HOTBAR_Y);
+    }
+
     @Test void preservesTheThreeLegacyGolemSlotIndices() {
         assertEquals(0, CopperGolemMenuLayout.SLOT_FUEL);
         assertEquals(1, CopperGolemMenuLayout.SLOT_GATHERING_TOOL);

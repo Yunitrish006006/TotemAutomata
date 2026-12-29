@@ -12,9 +12,9 @@ public final class CopperGolemMenuLayout {
     public static final int GATHERING_STORAGE_PAGE_COUNT = GATHERING_STORAGE_SLOT_COUNT / GATHERING_STORAGE_PAGE_SIZE;
     public static final int GOLEM_SLOT_COUNT = SLOT_GATHERING_STORAGE_START + GATHERING_STORAGE_SLOT_COUNT;
 
-    public static final int FUEL_SLOT_X = 150, FUEL_SLOT_Y = 26;
-    public static final int GATHERING_TOOL_SLOT_X = 96, GATHERING_TOOL_SLOT_Y = 26;
-    public static final int PLAYER_INVENTORY_X = 342, PLAYER_INVENTORY_Y = 146, PLAYER_HOTBAR_Y = 204;
+    public static final int FUEL_SLOT_X = 119, FUEL_SLOT_Y = 71;
+    public static final int GATHERING_TOOL_SLOT_X = 96, GATHERING_TOOL_SLOT_Y = 42;
+    public static final int PLAYER_INVENTORY_X = 8, PLAYER_INVENTORY_Y = 139, PLAYER_HOTBAR_Y = 197;
 
     /* The first three positions are retained by the current client layout. The remaining carried slots avoid the fuel slot. */
     private static final int[] STORAGE_X = {

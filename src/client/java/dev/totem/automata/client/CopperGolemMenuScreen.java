@@ -1,8 +1,8 @@
 package dev.totem.automata.client;
 
 import dev.totem.automata.menu.CopperGolemMenu;
-import dev.totem.automata.menu.CopperGolemMenuLayout;
 import dev.totem.automata.mixin.client.SlotAccessor;
+import dev.totem.automata.menu.CopperGolemMenuLayout;
 import dev.totem.automata.network.CopperGolemGatheringTargetPayload;
 import dev.totem.core.api.v1.client.observer.ObserverReadOnlyScreen;
 import net.minecraft.client.Minecraft;
@@ -107,7 +107,6 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
         var bounds = CopperGolemMenuPanelLayout.bounds(width, height);
         leftPos = bounds.x();
         topPos = bounds.y();
-        updateMenuSlotLayout(bounds);
         positionInventoryLabel(bounds);
         int editorX = bounds.x() + 10;
         int editorY = bounds.y() + 50;
@@ -146,15 +145,22 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
     }
 
     private void refreshSnapshotState() {
-        if (observerReadOnly) return;
         lifecycle.session().controller().snapshot().ifPresent(snapshot -> {
             menu.setGatheringSlotsVisible("gathering".equals(snapshot.mode()));
             if (menu.slots.size() > CopperGolemMenuLayout.SLOT_FUEL) {
                 boolean sorting = "sorting".equals(snapshot.mode());
-                boolean editingFilter = sorting && bindingDetailVisible;
-                setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_FUEL),
-                        editingFilter ? -1000 : sorting ? 8 : 119, editingFilter ? -1000 : sorting ? 99 : 71);
+                menu.setFuelHidden(sorting && bindingDetailVisible);
+                Slot fuel = menu.slots.get(CopperGolemMenuLayout.SLOT_FUEL);
+                int x = sorting ? 8 : CopperGolemMenuLayout.FUEL_SLOT_X;
+                int y = sorting ? 99 : CopperGolemMenuLayout.FUEL_SLOT_Y;
+                if (fuel.x != x || fuel.y != y) {
+                    ((SlotAccessor) fuel).totemAutomata$setX(x);
+                    ((SlotAccessor) fuel).totemAutomata$setY(y);
+                    // 26.4 caches the slot coordinates when it creates the widgets.
+                    updateSlotWidgets();
+                }
             }
+            if (observerReadOnly) return;
             if (!snapshot.golemId().equals(editorGolem) || snapshot.revision() != editorRevision) {
                 apiUrlField.setValue(snapshot.llmApiUrl());
                 apiKeyField.setValue(snapshot.llmApiKey());
@@ -165,7 +171,7 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
             }
             refreshBindingEditor(snapshot);
         });
-        updateEditorVisibility();
+        if (!observerReadOnly) updateEditorVisibility();
     }
 
     @Override
@@ -251,12 +257,10 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
                 && "gathering".equals(snapshot.mode())) {
             if (isInside(event.x(), event.y(), bounds.x() + 78, bounds.y() + 127, 18, 12)) {
                 menu.setGatheringStoragePage(menu.gatheringStoragePage() - 1);
-                updateMenuSlotLayout(bounds);
                 return true;
             }
             if (isInside(event.x(), event.y(), bounds.x() + 116, bounds.y() + 127, 18, 12)) {
                 menu.setGatheringStoragePage(menu.gatheringStoragePage() + 1);
-                updateMenuSlotLayout(bounds);
                 return true;
             }
         }
@@ -1269,47 +1273,9 @@ public final class CopperGolemMenuScreen extends AbstractContainerScreen<CopperG
 
     private record FilterEntry(String value, boolean tag, boolean allowed) { }
 
-    /** Slot positions and accessor are only live once the cutover-only client mixin is enabled. */
-    private void updateMenuSlotLayout(CopperGolemMenuPanelLayout.Bounds bounds) {
-        if (menu.slots.size() < CopperGolemMenuLayout.GOLEM_SLOT_COUNT) return;
-        int inventoryX = 8;
-        int inventoryY = 139;
-        int hotbarY = 197;
-        setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_FUEL), 119, 71);
-        setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_GATHERING_TOOL), 96, 42);
-        setSlotPosition(menu.slots.get(CopperGolemMenuLayout.SLOT_GATHERING_STORAGE), 119, 42);
-        int storageStart = CopperGolemMenuLayout.SLOT_GATHERING_STORAGE_START;
-        for (int storage = 0; storage < CopperGolemMenuLayout.GATHERING_STORAGE_SLOT_COUNT; storage++) {
-            int slotIndex = storageStart + storage;
-            if (slotIndex >= menu.slots.size()) break;
-            if (storage / CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_SIZE == menu.gatheringStoragePage()) {
-                int visibleIndex = storage % CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_SIZE;
-                setSlotPosition(menu.slots.get(slotIndex), CopperGolemMenuLayout.gatheringStorageX(visibleIndex),
-                        CopperGolemMenuLayout.gatheringStorageY(visibleIndex));
-            } else {
-                setSlotPosition(menu.slots.get(slotIndex), -1000, -1000);
-            }
-        }
-        int index = CopperGolemMenuLayout.GOLEM_SLOT_COUNT;
-        for (int row = 0; row < 3; row++) {
-            for (int column = 0; column < 9 && index < menu.slots.size(); column++) {
-                setSlotPosition(menu.slots.get(index++), inventoryX + column * 18, inventoryY + row * 18);
-            }
-        }
-        for (int column = 0; column < 9 && index < menu.slots.size(); column++) {
-            setSlotPosition(menu.slots.get(index++), inventoryX + column * 18, hotbarY);
-        }
-    }
-
     private void positionInventoryLabel(CopperGolemMenuPanelLayout.Bounds bounds) {
         inventoryLabelX = 8;
         inventoryLabelY = 127;
-    }
-
-    private static void setSlotPosition(Slot slot, int x, int y) {
-        SlotAccessor accessor = (SlotAccessor) slot;
-        accessor.totemAutomata$setX(x);
-        accessor.totemAutomata$setY(y);
     }
 
     private void drawSlotBackings(GuiGraphicsExtractor graphics) {

@@ -1,6 +1,8 @@
 package dev.totem.automata.client;
 
 import dev.totem.automata.menu.CopperGolemMenu;
+import dev.totem.automata.menu.CopperGolemMenuLayout;
+import dev.totem.core.api.v1.client.observer.ObserverScreenContext;
 import dev.totem.automata.menu.CopperGolemMenuOpenData;
 import dev.totem.automata.menu.CopperGolemMenuRegistration;
 import dev.totem.automata.network.CopperWrenchBindingsPayload;
@@ -65,6 +67,7 @@ public final class CopperGolemMenuVisualGameTest implements FabricClientGameTest
             context.getInput().setCursorPos(800, 400);
             context.waitTicks(2);
             context.takeScreenshot("automata-menu-en-us-gathering-icons");
+            context.runOnClient(client -> verifyObserverPages(screen));
             context.runOnClient(client -> client.setScreenAndShow(null));
 
             selectLanguage(context, "zh_tw", "來源：Example");
@@ -228,6 +231,30 @@ public final class CopperGolemMenuVisualGameTest implements FabricClientGameTest
             screen.selectBindingForVisualTest(0);
         });
         context.waitTicks(2);
+    }
+
+    private static void verifyObserverPages(CopperGolemMenuScreen source) {
+        var provider = new AutomataObserverScreenProvider();
+        var context = new ObserverScreenContext(UUID.randomUUID(), "Target", () -> {});
+        source.getMenu().setGatheringStoragePage(1);
+        var initial = provider.capture(source, 1).orElseThrow();
+        var handle = provider.create(context, initial);
+        var viewer = (CopperGolemMenuScreen) handle.screen();
+        for (int page : new int[] {1, 2, 3, 0}) {
+            if (page != 1) {
+                source.getMenu().setGatheringStoragePage(page);
+                handle.applySnapshot(provider.capture(source, page == 0 ? 4 : page).orElseThrow());
+                handle.applySnapshot(initial);
+            }
+            for (var menu : List.of(source.getMenu(), viewer.getMenu())) {
+                for (int i = 0; i < CopperGolemMenuLayout.GATHERING_STORAGE_SLOT_COUNT; i++) {
+                    boolean expected = i / CopperGolemMenuLayout.GATHERING_STORAGE_PAGE_SIZE == page;
+                    if (menu.getSlot(CopperGolemMenuLayout.gatheringStorageSlotIndex(i)).isActive() != expected) {
+                        throw new AssertionError("Unexpected active storage slot " + i + " on page " + page);
+                    }
+                }
+            }
+        }
     }
 
     private static CopperWrenchBindingsPayload snapshot() {
