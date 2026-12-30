@@ -1,19 +1,21 @@
 # TotemAutomata
 
+**0.1.29 · Minecraft 26.4** · [GitHub Releases](https://github.com/Yunitrish006006/TotemAutomata/releases) · [更新紀錄](CHANGELOG.md)
+
 TotemAutomata 讓原版銅魁儡成為可設定的分類與採集助手。玩家使用銅扳手
 替每隻銅魁儡設定來源銅箱、目的地、工作區、燃料、工具、手動規則與
 選配的 OpenAI-compatible LLM 判斷。
 
-26.4 候選版本需要 TotemCore `>=0.7.25 <0.8.0`；除了 Automata 自有 production
-Screen 的唯讀 semantic provider contract，TotemCore 也提供共用世界框線與任意
-兩點實線 API。
+Minecraft 26.4 版需要 TotemCore `>=0.7.25 <0.8.0`。TotemCore 提供唯讀觀察畫面、工作區框線與連線所需的共用 API。
 
 ## 安裝
+
+升級時請移除舊版，將 `totem-automata-0.1.29.jar` 與下列相依模組放進 `mods`。
 
 Client 與 Server 都放入：
 
 1. Fabric API `0.169.4+26.4`
-2. TotemCore `0.7.25`（支援 `>=0.7.25 <0.8.0`）
+2. [TotemCore](https://github.com/Yunitrish006006/TotemCore/releases/tag/v0.7.25) `0.7.25`（支援 `>=0.7.25 <0.8.0`）
 3. TotemAutomata `0.1.29`
 
 | 項目 | 需求 |
